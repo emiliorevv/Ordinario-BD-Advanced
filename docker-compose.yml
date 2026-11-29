@@ -1,0 +1,42 @@
+# Entorno local compartido del proyecto.
+# Por ahora solo trae MongoDB (Persona 2); PostgreSQL lo agrega la Persona 1.
+#
+#   cp .env.example .env    # y cambia las contraseñas
+#   docker compose up -d
+#   docker compose ps       # mongo debe salir "healthy"
+
+services:
+  mongo:
+    image: mongo:7.0
+    container_name: hotel-mongo
+    restart: unless-stopped
+    entrypoint: ["/usr/local/bin/hotel-entrypoint.sh"]
+    command: ["mongod", "--config", "/etc/mongo/mongod.conf"]
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USER:?define MONGO_ROOT_USER en .env}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?define MONGO_ROOT_PASSWORD en .env}
+      MONGO_RS_HOST: ${MONGO_RS_HOST:-localhost:27017}
+    ports:
+      # Solo localhost por defecto. Para conexión remota pon MONGO_BIND_IP=0.0.0.0
+      - "${MONGO_BIND_IP:-127.0.0.1}:${MONGO_PORT:-27017}:27017"
+    volumes:
+      - mongo-data:/data/db
+      - mongo-config:/data/configdb
+      - ./nosql/config/mongod.conf:/etc/mongo/mongod.conf:ro
+      - ./nosql/docker/entrypoint.sh:/usr/local/bin/hotel-entrypoint.sh:ro
+      - ./nosql/docker/init-replica-set.js:/docker-init/init-replica-set.js:ro
+      - ./nosql:/nosql:ro
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          mongosh --quiet -u "$$MONGO_INITDB_ROOT_USERNAME" -p "$$MONGO_INITDB_ROOT_PASSWORD"
+          --authenticationDatabase admin /docker-init/init-replica-set.js
+      interval: 5s
+      timeout: 10s
+      retries: 20
+      start_period: 10s
+
+volumes:
+  mongo-data:
+  mongo-config:
