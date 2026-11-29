@@ -12,6 +12,8 @@ cp .env.example .env            # y pega tu connection string
 | Script | Qué hace |
 |---|---|
 | `00_verificar_conexion.js` | Revisa replica set, versión, usuario y transacciones (commit y abort) |
+| `01_create_collections.js` | Crea `resenas`, `perfiles_huesped`, `bitacora` y `stats_habitacion` con `$jsonSchema`. Se puede volver a correr. |
+| `tests/01_validacion.test.js` | Prueba que los validadores aceptan y rechazan lo que deben |
 
 Si `00_verificar_conexion.js` termina con `Transacciones: OK`, la base sirve para el proyecto.
 
