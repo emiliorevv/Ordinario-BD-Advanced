@@ -2,7 +2,7 @@
 // rechazan los incorrectos (código 121 DocumentValidationFailure).
 // No deja basura: borra lo que inserta.
 //
-//   ./nosql/run.sh tests/01_validacion.test.js
+//   ./db/nosql/run.sh tests/01_validacion.test.js
 
 const hotel = db.getSiblingDB(process.env.MONGO_DB || "hotel");
 const ahora = new Date();

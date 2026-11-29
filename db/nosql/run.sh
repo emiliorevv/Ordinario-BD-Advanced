@@ -1,11 +1,12 @@
 #!/bin/bash
-# Ejecuta un script de nosql/ contra la base configurada en .env (Atlas).
+# Ejecuta un script de db/nosql/ contra la base configurada en .env (Atlas).
 #
-#   ./nosql/run.sh 00_verificar_conexion.js
-#   ./nosql/run.sh 01_create_collections.js
+#   ./db/nosql/run.sh 00_verificar_conexion.js
+#   ./db/nosql/run.sh 01_create_collections.js
 set -euo pipefail
 
-RAIZ="$(cd "$(dirname "$0")/.." && pwd)"
+DIR="$(cd "$(dirname "$0")" && pwd)"
+RAIZ="$(cd "$DIR/../.." && pwd)"
 if [ ! -f "$RAIZ/.env" ]; then
   echo "Falta $RAIZ/.env (cp .env.example .env)" >&2
   exit 1
@@ -21,7 +22,7 @@ if [ $# -lt 1 ]; then
 fi
 
 for script in "$@"; do
-  ruta="$RAIZ/nosql/$script"
+  ruta="$DIR/$script"
   [ -f "$ruta" ] || ruta="$script"
   echo "==> $script"
   mongosh "$MONGO_ADMIN_URI" --quiet --file "$ruta"

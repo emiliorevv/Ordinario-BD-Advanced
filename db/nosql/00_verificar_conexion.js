@@ -1,7 +1,7 @@
 // Verifica que el cluster de Atlas cumple lo que necesita el proyecto:
 // replica set, autenticación, versión y transacciones multi-documento.
 //
-//   ./nosql/run.sh 00_verificar_conexion.js
+//   ./db/nosql/run.sh 00_verificar_conexion.js
 
 const nombreDb = process.env.MONGO_DB || "hotel";
 const hotel = db.getSiblingDB(nombreDb);

@@ -6,7 +6,7 @@ La base no relacional vive en **MongoDB Atlas**, cluster gratuito: MongoDB 8.0, 
 
 ```bash
 cp .env.example .env            # y pega tu connection string
-./nosql/run.sh 00_verificar_conexion.js
+./db/nosql/run.sh 00_verificar_conexion.js
 ```
 
 | Script | Qué hace |
@@ -26,7 +26,7 @@ Si `00_verificar_conexion.js` termina con `Transacciones: OK`, la base sirve par
    - Rol integrado **Atlas admin**. Solo se usa para correr los scripts de administración; la app usa otros usuarios (PR de roles).
 4. **Network Access** → **Add IP Address**: agrega la IP de cada integrante. Usa `0.0.0.0/0` solo de forma temporal para grabar el video.
 5. **Connect** → **Drivers** → copia el *connection string* (`mongodb+srv://...`) y pégalo en `.env` como `MONGO_ADMIN_URI`, **entre comillas**.
-6. Corre `./nosql/run.sh 00_verificar_conexion.js`. Debe decir `(Atlas)` y `Transacciones: OK`.
+6. Corre `./db/nosql/run.sh 00_verificar_conexion.js`. Debe decir `(Atlas)` y `Transacciones: OK`.
 
 Para invitar a los demás integrantes: **Project → Access Manager → Invite to Project**.
 
