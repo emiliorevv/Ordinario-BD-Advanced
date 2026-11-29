@@ -1,0 +1,17 @@
+# Credenciales
+.env
+
+# Respaldos locales
+backup/out/
+*.archive.gz
+*.dump
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# SO / editores
+.DS_Store
+.vscode/
+.idea/
