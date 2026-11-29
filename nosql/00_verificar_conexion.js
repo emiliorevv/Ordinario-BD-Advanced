@@ -1,4 +1,4 @@
-// Verifica que la base (local o Atlas) cumple lo que necesita el proyecto:
+// Verifica que el cluster de Atlas cumple lo que necesita el proyecto:
 // replica set, autenticación, versión y transacciones multi-documento.
 //
 //   ./nosql/run.sh 00_verificar_conexion.js
@@ -11,7 +11,7 @@ const build = db.version();
 const conn = db.runCommand({ connectionStatus: 1 }).authInfo;
 const esAtlas = /mongodb\.net/.test(hello.me || hello.primary || "");
 
-print(`Servidor:      ${hello.me || hello.primary} ${esAtlas ? "(Atlas)" : "(local)"}`);
+print(`Servidor:      ${hello.me || hello.primary} ${esAtlas ? "(Atlas)" : "(NO es Atlas)"}`);
 print(`Versión:       MongoDB ${build}`);
 print(`Replica set:   ${hello.setName || "NINGUNO"}`);
 print(`Es primario:   ${hello.isWritablePrimary}`);
