@@ -1,6 +1,6 @@
 // 01 — Colecciones del sistema de reservaciones con validación $jsonSchema.
 //
-//   ./nosql/run.sh 01_create_collections.js
+//   ./db/nosql/run.sh 01_create_collections.js
 //
 // Es idempotente: si la colección ya existe, actualiza su validador con collMod.
 // Los *_id numéricos son REFERENCIAS a llaves primarias de PostgreSQL (fuente de
