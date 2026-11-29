@@ -7,7 +7,7 @@
 
 services:
   mongo:
-    image: mongo:7.0
+    image: mongo:8.0
     container_name: hotel-mongo
     restart: unless-stopped
     entrypoint: ["/usr/local/bin/hotel-entrypoint.sh"]
