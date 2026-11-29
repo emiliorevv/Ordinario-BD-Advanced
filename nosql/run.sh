@@ -1,5 +1,5 @@
 #!/bin/bash
-# Ejecuta un script de nosql/ contra la base configurada en .env (local o Atlas).
+# Ejecuta un script de nosql/ contra la base configurada en .env (Atlas).
 #
 #   ./nosql/run.sh 00_verificar_conexion.js
 #   ./nosql/run.sh 01_create_collections.js
