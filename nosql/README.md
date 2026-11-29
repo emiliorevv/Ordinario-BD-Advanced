@@ -14,6 +14,12 @@ cp .env.example .env            # y llena los valores
 ./nosql/run.sh 00_verificar_conexion.js
 ```
 
+| Script | Qué hace |
+|---|---|
+| `00_verificar_conexion.js` | Revisa replica set, versión, usuario y transacciones |
+| `01_create_collections.js` | Crea `resenas`, `perfiles_huesped`, `bitacora` y `stats_habitacion` con `$jsonSchema`. Se puede volver a correr. |
+| `tests/01_validacion.test.js` | Prueba que los validadores aceptan y rechazan lo que deben |
+
 `00_verificar_conexion.js` muestra el servidor, la versión, el replica set y el usuario. También corre una transacción de prueba (commit y abort). Si termina con `Transacciones: OK`, la base sirve para el proyecto.
 
 ## Configurar MongoDB Atlas (una sola vez)
