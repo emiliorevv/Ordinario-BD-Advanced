@@ -19,7 +19,7 @@ from psycopg.conninfo import make_conninfo
 from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool
 
-from app import config
+from app import config, resultado
 from app.errores import (ConflictoVersion, CredencialesInvalidas, ErrorApp, ErrorNegocio,
                          HabitacionOcupada, PermisoDenegado, ReintentosAgotados, SesionExpirada)
 
@@ -146,13 +146,21 @@ def traducir_error(e: psycopg.Error) -> ErrorApp:
 TRANSITORIOS = (errors.SerializationFailure, errors.DeadlockDetected)  # 40001, 40P01
 
 
+def _anotar_error(e: psycopg.Error, extra: str = "") -> None:
+    msg = e.diag.message_primary or str(e).splitlines()[0]
+    resultado.anotar("PostgreSQL", False, f"{e.sqlstate or ''} {msg}{extra}".strip())
+
+
 def transaccion(rol: str, fn: Callable[[psycopg.Connection], T], *,
-                intentos: int = 3, aislamiento: str | None = None) -> T:
+                intentos: int = 3, aislamiento: str | None = None,
+                etiqueta: str | None = None) -> T:
     """Ejecuta fn(conn) dentro de UNA transacción. Commit si termina, rollback si falla.
 
     - Errores transitorios (40001 serialización, 40P01 deadlock): se reintenta.
     - Errores de negocio (23P01 ocupada, P0001, permisos): NO se reintenta.
     - aislamiento: p. ej. "REPEATABLE READ" para reportes consistentes.
+    - etiqueta: texto para el panel "Resultado en las bases"; "{r}" se reemplaza por
+      lo que devolvió fn (p. ej. "reservar() → reservación #{r}").
     """
     ultimo: Exception | None = None
     for intento in range(1, intentos + 1):
@@ -160,13 +168,19 @@ def transaccion(rol: str, fn: Callable[[psycopg.Connection], T], *,
             with pool(rol).connection() as conn, conn.transaction():
                 if aislamiento:
                     conn.execute(f"SET TRANSACTION ISOLATION LEVEL {aislamiento}")
-                return fn(conn)
+                r = fn(conn)
+            if etiqueta:
+                reintentos = f", tras {intento - 1} reintento(s)" if intento > 1 else ""
+                resultado.anotar("PostgreSQL", True, etiqueta.format(r=r) + f" (COMMIT{reintentos})")
+            return r
         except TRANSITORIOS as e:
             ultimo = e
+            _anotar_error(e, f" → reintento {intento}/{intentos}")
             log.warning("Transacción en conflicto (%s), intento %d/%d",
                         e.sqlstate, intento, intentos)
             time.sleep(0.05 * intento + random.random() * 0.05)   # backoff con jitter
         except psycopg.Error as e:
+            _anotar_error(e, " (ROLLBACK)")
             raise traducir_error(e) from e
     raise ReintentosAgotados(f"No se pudo completar la operación tras {intentos} intentos.") from ultimo
 
@@ -177,6 +191,7 @@ def consultar(rol: str, sql: str, params: Any = None) -> list[dict]:
         with pool(rol).connection() as conn:
             return conn.execute(sql, params).fetchall()
     except psycopg.Error as e:
+        _anotar_error(e)
         raise traducir_error(e) from e
 
 

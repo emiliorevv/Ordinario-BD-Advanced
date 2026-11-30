@@ -45,7 +45,8 @@ def actualizar_precio(sesion: dict, tarifa_id: int, precio: Decimal, version: in
     antes = _obtener(sesion["rol"], tarifa_id)
     nueva = db_postgres.transaccion(sesion["rol"], lambda conn: conn.execute(
         "SELECT actualizar_tarifa(%s::int, %s::numeric, %s::int, %s::int) AS v",
-        (tarifa_id, precio, version, sesion["empleado_id"])).fetchone()["v"])
+        (tarifa_id, precio, version, sesion["empleado_id"])).fetchone()["v"],
+        etiqueta=f"actualizar_tarifa() → tarifa #{tarifa_id}: versión {version} → {{r}}")
     bitacora.registrar(sesion, "actualizar", "tarifa", tarifa_id,
                        antes=antes, despues=_obtener(sesion["rol"], tarifa_id))
     return nueva
@@ -54,6 +55,7 @@ def actualizar_precio(sesion: dict, tarifa_id: int, precio: Decimal, version: in
 def programar(sesion: dict, tipo_id: int, precio: Decimal, desde: date) -> int:
     tid = db_postgres.transaccion(sesion["rol"], lambda conn: conn.execute(
         "SELECT programar_tarifa(%s::int, %s::numeric, %s::date, %s::int) AS id",
-        (tipo_id, precio, desde, sesion["empleado_id"])).fetchone()["id"])
+        (tipo_id, precio, desde, sesion["empleado_id"])).fetchone()["id"],
+        etiqueta=f"programar_tarifa() → tarifa #{{r}} desde {desde}")
     bitacora.registrar(sesion, "crear", "tarifa", tid, despues=_obtener(sesion["rol"], tid))
     return tid

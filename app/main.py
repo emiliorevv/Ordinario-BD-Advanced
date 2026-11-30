@@ -9,7 +9,7 @@ from fastapi import Depends, FastAPI, Request
 from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
-from app import db_mongo, db_postgres, sesiones
+from app import db_mongo, db_postgres, resultado, sesiones
 from app.errores import ErrorApp, PermisoDenegado
 from app.rutas import (bitacora, estancias, huespedes, login, pagos, pendientes, reportes, resenas,
                        reservaciones, tarifas)
@@ -35,7 +35,15 @@ async def sesion_en_memoria(request: Request, call_next):
     if request.url.path.startswith("/static"):
         return await call_next(request)
     sesiones.cargar(request)
-    respuesta = await call_next(request)
+    token = resultado.iniciar()
+    try:
+        respuesta = await call_next(request)
+        # Si la acción redirige (POST → 303), el panel se muestra en la página siguiente.
+        ops = resultado.actuales()
+        if ops and 300 <= respuesta.status_code < 400:
+            sesiones.datos(request).setdefault("resultado", []).extend(ops)
+    finally:
+        resultado.terminar(token)
     sesiones.guardar_cookie(request, respuesta)
     return respuesta
 

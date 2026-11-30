@@ -74,7 +74,8 @@ def postgres(rol: str, desde: date, hasta: date) -> dict:
     def txn(conn):
         return {"ocupacion": _ocupacion(conn, desde, hasta),
                 "ingresos": _ingresos(conn, desde, hasta)}
-    return db_postgres.transaccion(rol, txn, aislamiento="REPEATABLE READ")
+    return db_postgres.transaccion(rol, txn, aislamiento="REPEATABLE READ",
+                                   etiqueta="reporte de ocupación e ingresos (REPEATABLE READ)")
 
 
 def calificacion_por_tipo(rol: str) -> list[dict]:

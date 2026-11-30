@@ -27,6 +27,7 @@ La contraseña es **la misma en PostgreSQL y en MongoDB**. Está en `.env` como 
 - El login muestra botones "Entrar como … (demo)". El servidor toma la contraseña de `.env` y nunca la manda al navegador.
 - Una franja amarilla "MODO DEMO" permite cambiar de rol sin cerrar sesión.
 - El menú muestra todas las pantallas a todos los roles. Si el rol no puede hacer algo, **lo rechaza la base**, no la app.
+- Después de cada acción aparece el panel **"Resultado en las bases"** con lo que pasó en cada una. Por ejemplo, `PostgreSQL ✔ reservar() → reservación #123 (COMMIT)` y `MongoDB ✔ bitacora.insertOne → crear reservacion #123`, o `PostgreSQL ✖ 42501 permission denied for function cancelar_reservacion (ROLLBACK)`.
 
 ## Cómo funciona la seguridad
 
@@ -41,6 +42,7 @@ La contraseña es **la misma en PostgreSQL y en MongoDB**. Está en `.env` como 
 |---|---|
 | `config.py` | Lee `.env`, define el usuario de BD de cada rol y `MODO_DEMO` |
 | `sesiones.py` | Sesiones en memoria; la cookie solo lleva un id aleatorio |
+| `resultado.py` | Junta lo que pasó en cada base durante la petición para el panel "Resultado en las bases" |
 | `db_postgres.py` | Un pool de psycopg 3 por rol. `transaccion()` con reintentos en `40001`/`40P01` y traducción de errores (`23P01` → `HabitacionOcupada`, `P0001` → `ErrorNegocio`, `42501` → `PermisoDenegado`, constraints → mensajes en español) |
 | `db_mongo.py` | Un `MongoClient` por rol, abierto en el login (`w=majority`, `readConcern=majority`, `maxPoolSize=5`). `app_user` usa `MONGO_PASS_APP_USER` |
 | `errores.py` | Errores propios de la app |

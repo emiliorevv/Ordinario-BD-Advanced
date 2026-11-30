@@ -15,7 +15,7 @@ from datetime import date, datetime, timezone
 from pymongo import ReturnDocument
 from pymongo.errors import PyMongoError
 
-from app import db_mongo, db_postgres
+from app import db_mongo, db_postgres, resultado
 from app.errores import ConflictoVersion, ErrorApp, ErrorNegocio
 from app.servicios import bitacora
 
@@ -109,7 +109,8 @@ def crear(sesion: dict, datos: DatosHuesped, p: Perfil) -> tuple[int, bool]:
                                 fecha_nacimiento, nacionalidad)
            VALUES (%(nombre)s, %(apellido)s, %(email)s, %(telefono)s, %(documento_identidad)s,
                    %(fecha_nacimiento)s, %(nacionalidad)s)
-           RETURNING id, """ + ", ".join(_CAMPOS_PG), d).fetchone())
+           RETURNING id, """ + ", ".join(_CAMPOS_PG), d).fetchone(),
+        etiqueta="INSERT INTO huesped → huésped #{r[id]}")
     hid = nuevo["id"]
     bitacora.registrar(sesion, "crear", "huesped", hid, despues=nuevo)
 
@@ -123,6 +124,7 @@ def crear(sesion: dict, datos: DatosHuesped, p: Perfil) -> tuple[int, bool]:
         if bitacora.encolar(sesion["rol"], "perfiles_huesped", "insert", doc, e):
             return hid, False
         raise ErrorApp(f"El huésped #{hid} se guardó, pero su perfil no: {err}") from e
+    resultado.anotar("MongoDB", True, f"perfiles_huesped.insertOne → perfil del huésped #{hid} (versión 0)")
     bitacora.registrar(sesion, "crear", "perfil_huesped", hid, despues=doc, origen="mongo")
     return hid, True
 
@@ -136,7 +138,8 @@ def actualizar(sesion: dict, huesped_id: int, datos: DatosHuesped) -> None:
         """UPDATE huesped SET nombre = %(nombre)s, apellido = %(apellido)s, email = %(email)s,
                   telefono = %(telefono)s, documento_identidad = %(documento_identidad)s,
                   fecha_nacimiento = %(fecha_nacimiento)s, nacionalidad = %(nacionalidad)s
-            WHERE id = %(id)s RETURNING id, """ + ", ".join(_CAMPOS_PG), d).fetchone())
+            WHERE id = %(id)s RETURNING id, """ + ", ".join(_CAMPOS_PG), d).fetchone(),
+        etiqueta=f"UPDATE huesped → huésped #{huesped_id}")
     antes = {k: antes[k] for k in ("id", *_CAMPOS_PG)}
     if antes != despues:
         bitacora.registrar(sesion, "actualizar", "huesped", huesped_id, antes=antes, despues=despues)
@@ -157,6 +160,7 @@ def guardar_perfil(sesion: dict, huesped_id: int, version: int | None, p: Perfil
                                        "editabas. Recarga para ver sus cambios.")
             doc = _doc_perfil(huesped_id, p)
             col.insert_one(dict(doc))   # el índice único huesped_unico evita duplicados
+            resultado.anotar("MongoDB", True, f"perfiles_huesped.insertOne → perfil del huésped #{huesped_id} (versión 0)")
             bitacora.registrar(sesion, "crear", "perfil_huesped", huesped_id,
                                despues=doc, origen="mongo")
             return 0
@@ -168,8 +172,11 @@ def guardar_perfil(sesion: dict, huesped_id: int, version: int | None, p: Perfil
     except PyMongoError as e:
         raise db_mongo.traducir_error(e) from e
     if despues is None:
+        resultado.anotar("MongoDB", False, f"perfiles_huesped.findOneAndUpdate({{huesped_id: {huesped_id}, "
+                                           f"version: {version}}}) → 0 documentos: la versión ya cambió")
         raise ConflictoVersion("Otro usuario modificó este perfil mientras lo editabas. "
                                "Recarga para ver sus cambios y vuelve a intentarlo.")
+    resultado.anotar("MongoDB", True, f"perfiles_huesped.findOneAndUpdate → versión {version} → {despues['version']}")
     bitacora.registrar(sesion, "actualizar", "perfil_huesped", huesped_id,
                        antes={k: antes[k] for k in ("preferencias", "alergias", "version")},
                        despues={k: despues[k] for k in ("preferencias", "alergias", "version")},
@@ -192,6 +199,7 @@ def agregar_nota(sesion: dict, huesped_id: int, texto: str) -> None:
         raise db_mongo.traducir_error(e) from e
     if res.matched_count == 0:
         raise ErrorNegocio("Este huésped todavía no tiene perfil; guarda sus preferencias primero.")
+    resultado.anotar("MongoDB", True, f"perfiles_huesped.updateOne($push notas) → huésped #{huesped_id}")
     bitacora.registrar(sesion, "actualizar", "perfil_huesped", huesped_id,
                        despues={"nota_agregada": nota}, origen="mongo")
 

@@ -192,3 +192,16 @@ section.reporte details summary { cursor: pointer; color: var(--acento); font-si
 .barras-h .barra { display: block; height: 100%; background: var(--acento); border-radius: 0 4px 4px 0; }
 .barras-h .valor { font-variant-numeric: tabular-nums; font-size: .9rem; }
 .barras-h small { color: var(--suave); }
+
+/* ---------- Panel "Resultado en las bases" (modo demo) ---------- */
+.resultado-bases { background: #111827; color: #e5e7eb; border-radius: 10px; padding: .7rem 1rem;
+  margin: .8rem 0 1rem; font-size: .85rem; }
+.resultado-bases > b { font-size: .75rem; text-transform: uppercase; letter-spacing: .05em; color: #9ca3af; }
+.resultado-bases ul { list-style: none; margin: .4rem 0 0; padding: 0; }
+.resultado-bases li { display: flex; gap: .55rem; align-items: baseline; padding: .15rem 0; }
+.resultado-bases code { background: none; color: inherit; white-space: pre-wrap; }
+.resultado-bases .icono { font-weight: 700; }
+.resultado-bases li.ok .icono { color: #4ade80; }
+.resultado-bases li.mal .icono { color: #f87171; }
+.resultado-bases li.mal code { color: #fecaca; }
+.resultado-bases .base { flex: 0 0 auto; min-width: 5.6rem; text-align: center; }

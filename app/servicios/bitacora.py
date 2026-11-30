@@ -14,7 +14,7 @@ from typing import Any
 from psycopg.types.json import Jsonb
 from pymongo.errors import PyMongoError
 
-from app import config, db_mongo, db_postgres
+from app import config, db_mongo, db_postgres, resultado
 from app.errores import ErrorApp, PermisoDenegado
 
 log = logging.getLogger(__name__)
@@ -55,7 +55,8 @@ def encolar(rol_pg: str, coleccion: str, operacion: str, doc: dict, error: Excep
         db_postgres.transaccion(rol_pg, lambda conn: conn.execute(
             """INSERT INTO pendientes_mongo (coleccion_destino, operacion, payload, ultimo_error)
                VALUES (%s, %s, %s, %s)""",
-            (coleccion, operacion, Jsonb(payload), str(error)[:1000])))
+            (coleccion, operacion, Jsonb(payload), str(error)[:1000])),
+            etiqueta=f"INSERT INTO pendientes_mongo ({coleccion}.{operacion}) → queda para reintentar")
         return True
     except ErrorApp as e:
         log.error("Tampoco se pudo guardar en el outbox: %s", e)
@@ -76,8 +77,12 @@ def registrar(sesion: dict, accion: str, entidad: str, entidad_id: Any = None, *
     # El auditor no tiene permiso de insertar en la bitácora; sus eventos los escribe app_user.
     rol_mongo = rol if rol in ROLES_CON_OUTBOX else config.MONGO_USUARIO_SERVICIO
     try:
-        db_mongo.db(rol_mongo).bitacora.insert_one(doc)
+        res = db_mongo.db(rol_mongo).bitacora.insert_one(doc)
+        resultado.anotar("MongoDB", True, f"bitacora.insertOne → {accion} {entidad}"
+                                          f"{f' #{entidad_id}' if entidad_id is not None else ''}"
+                                          f" (_id {res.inserted_id})")
     except (PyMongoError, ErrorApp) as e:
+        resultado.anotar("MongoDB", False, f"bitacora.insertOne falló: {str(e)[:120]}")
         log.warning("No se pudo escribir en la bitácora de Mongo: %s", e)
         if not encolar(rol, "bitacora", "insert", doc, e):
             log.error("Evento de bitácora perdido: %s", doc)
@@ -139,7 +144,7 @@ def historial(rol: str, entidades: list[str], entidad_id) -> tuple[list[dict] | 
         docs = list(db_mongo.db(rol).bitacora.find(
             {"entidad": {"$in": entidades}, "entidad_id": entidad_id}).sort("timestamp", -1).limit(50))
     except PyMongoError as e:
-        err = db_mongo.traducir_error(e)
+        err = db_mongo.traducir_error(e, anotar=False)   # el 🔒 ya sale en la página
         if isinstance(err, PermisoDenegado):
             return None, f"Tu rol no puede leer la bitácora: lo rechaza MongoDB ({err.detalle})."
         return None, str(err)

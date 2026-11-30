@@ -7,7 +7,7 @@ from fastapi import Depends, Request
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 
-from app import config, db_mongo, db_postgres, sesiones
+from app import config, db_mongo, db_postgres, resultado, sesiones
 from app.errores import ErrorApp
 
 AQUI = Path(__file__).resolve().parent
@@ -67,8 +67,11 @@ def render(request: Request, plantilla: str, status_code: int = 200, **contexto)
     # (escena 3). Con login normal solo se ven las pantallas del rol.
     menu = [(t, r, r in LISTAS) for t, r, roles in MENU
             if s and (s.get("demo") or s["rol"] in roles)]
+    # Panel "Resultado en las bases": solo en sesiones demo (planeacion_frontend.md).
+    ops = datos.pop("resultado", []) + resultado.actuales()
     return plantillas.TemplateResponse(request, plantilla, {
         "usuario": s, "menu": menu, "aviso": datos.pop("aviso", None),
+        "resultado_bases": ops if s and s.get("demo") else [],
         "modo_demo": config.MODO_DEMO, "roles": config.ROLES,
         "ruta_actual": request.url.path, **contexto,
     }, status_code=status_code)

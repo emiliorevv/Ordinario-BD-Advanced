@@ -22,7 +22,7 @@ from datetime import datetime
 from bson import ObjectId
 from pymongo.errors import DuplicateKeyError, PyMongoError
 
-from app import config, db_mongo, db_postgres
+from app import config, db_mongo, db_postgres, resultado
 
 log = logging.getLogger(__name__)
 
@@ -115,6 +115,8 @@ def procesar(rol: str, pendiente_id: int | None = None, limite: int = 50) -> lis
         if r is None:
             break
         vistos.append(r["id"])
+        resultado.anotar("MongoDB", r["ok"], f"pendiente #{r['id']} → {r['detalle'][:140]}")
+        resultado.anotar("PostgreSQL", True, f"UPDATE pendientes_mongo #{r['id']} → '{r['estado']}' (COMMIT)")
         log.info("outbox #%s → %s", r["id"], r["detalle"])
         resultados.append(r)
     return resultados
