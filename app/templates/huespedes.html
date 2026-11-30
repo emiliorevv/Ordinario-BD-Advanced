@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block titulo %}Huéspedes{% endblock %}
+{% block contenido %}
+<div class="encabezado">
+  <h1>Huéspedes</h1>
+  <a class="boton" href="/huespedes/nuevo">+ Nuevo huésped</a>
+</div>
+
+<form method="get" class="filtros tarjeta">
+  <label>Buscar <input type="search" name="q" value="{{ q }}" placeholder="Nombre, correo, documento o id" autofocus></label>
+  <button type="submit">Buscar</button>
+</form>
+
+<p class="sub">{{ filas|length }} resultado(s){% if filas|length >= 100 %} (se muestran los primeros 100){% endif %}</p>
+<table>
+  <thead><tr><th>#</th><th>Nombre</th><th>Correo</th><th>Teléfono</th><th>Nacionalidad</th><th class="num">Reservaciones</th></tr></thead>
+  <tbody>
+  {% for h in filas %}
+    <tr><td><a href="/huespedes/{{ h.id }}">#{{ h.id }}</a></td>
+      <td><a href="/huespedes/{{ h.id }}">{{ h.nombre }}</a></td>
+      <td>{{ h.email }}</td><td>{{ h.telefono }}</td><td>{{ h.nacionalidad or '—' }}</td>
+      <td class="num">{{ h.reservaciones }}</td></tr>
+  {% else %}
+    <tr><td colspan="6">No hay huéspedes con esa búsqueda.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block titulo %}¿Quién eres?{% endblock %}
+{% block contenido %}
+<section class="tarjeta login">
+  <h1>¿Quién eres?</h1>
+  <p class="sub">Hay varios empleados activos con el usuario <code>{{ usuario_bd }}</code>. Elige el tuyo: queda registrado en cada reservación y en la bitácora.</p>
+  <form method="post" action="/login/empleado">
+    {% for e in pendiente.empleados %}
+      <label class="opcion"><input type="radio" name="empleado_id" value="{{ e.id }}" {{ 'checked' if loop.first }} required>
+        <span><b>{{ e.nombre }}</b><br><small>{{ e.email }}</small></span></label>
+    {% endfor %}
+    <button type="submit">Continuar</button>
+  </form>
+  <form method="post" action="/logout"><button class="enlace-gris">Cancelar</button></form>
+</section>
+{% endblock %}

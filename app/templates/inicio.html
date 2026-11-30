@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block titulo %}Inicio{% endblock %}
+{% block contenido %}
+<h1>Hola, {{ usuario.nombre }}</h1>
+<p class="sub">Entraste como <b>{{ usuario.rol }}</b> ({{ usuario.email }}).</p>
+
+<div class="rejilla">
+  <section class="tarjeta">
+    <h2>PostgreSQL</h2>
+    {% if conexiones.postgres %}{% set pg = conexiones.postgres %}
+    <dl>
+      <dt>Servidor</dt><dd>{{ pg.host }}:{{ pg.puerto }}{% if pg.ip_servidor %} ({{ pg.ip_servidor }}){% endif %}</dd>
+      <dt>Base</dt><dd>{{ pg.base }}</dd>
+      <dt>Usuario de BD</dt><dd><code>{{ pg.usuario }}</code></dd>
+      <dt>Versión</dt><dd>{{ pg.version }}</dd>
+      <dt>SSL</dt><dd>{{ 'Sí (cifrada)' if pg.ssl else 'No' }}</dd>
+    </dl>
+    {% else %}<p class="aviso aviso-error">{{ conexiones.postgres_error }}</p>{% endif %}
+  </section>
+
+  <section class="tarjeta">
+    <h2>MongoDB</h2>
+    {% if conexiones.mongo %}{% set mg = conexiones.mongo %}
+    <dl>
+      <dt>Cluster</dt><dd>{{ mg.host }}</dd>
+      <dt>Base</dt><dd>{{ mg.base }}</dd>
+      <dt>Usuario de BD</dt><dd><code>{{ mg.usuario }}</code></dd>
+      <dt>Replica set</dt><dd>{{ mg.replica_set or 'no' }}</dd>
+      <dt>Primario</dt><dd>{{ mg.primario }}</dd>
+    </dl>
+    {% else %}<p class="aviso aviso-error">{{ conexiones.mongo_error }}</p>{% endif %}
+  </section>
+</div>
+
+<h2>Pantallas</h2>
+<ul class="pantallas">
+  {% for texto, ruta, lista in menu %}
+    <li><a href="{{ ruta }}">{{ texto }}</a>{% if not lista %} <small>próximamente</small>{% endif %}</li>
+  {% endfor %}
+</ul>
+{% endblock %}

@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% import "_huesped_campos.html" as campos %}
+{% block titulo %}Nuevo huésped{% endblock %}
+{% block contenido %}
+<h1>Nuevo huésped</h1>
+<p class="sub">Los datos se guardan en <b>PostgreSQL</b> y, después del COMMIT, el perfil en <b>MongoDB</b>. Si Mongo no responde, el perfil queda en <code>pendientes_mongo</code> y no se pierde.</p>
+{% if error %}<p class="aviso aviso-error">{{ error }}</p>{% endif %}
+
+<form method="post" action="/huespedes/nuevo">
+  <div class="rejilla">
+    <section class="tarjeta">
+      <h2>Datos <span class="base base-pg">PostgreSQL</span></h2>
+      {{ campos.datos(h) }}
+    </section>
+    <section class="tarjeta">
+      <h2>Perfil <span class="base base-mongo">MongoDB</span></h2>
+      {{ campos.perfil(f, f.alergias or '', f.otras or '', tipos_cama, pisos, almohadas) }}
+    </section>
+  </div>
+  <p><button type="submit" class="ancho-auto">Registrar huésped</button></p>
+</form>
+<p><a href="/huespedes">← Huéspedes</a></p>
+{% endblock %}

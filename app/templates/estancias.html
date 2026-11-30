@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block titulo %}Check-in / Check-out{% endblock %}
+{% block contenido %}
+<h1>Check-in / Check-out</h1>
+<p class="sub">Hoy es {{ hoy }}. El check-out solo se permite con saldo en cero: la base lo valida.</p>
+
+<div class="encabezado">
+  <h2>Llegadas <small class="sub">(atrasadas y próximos {{ dias }} días)</small></h2>
+  <form method="get" class="en-linea">
+    <label>Próximos <input type="number" name="dias" min="0" max="60" value="{{ dias }}"> días</label>
+    <button class="secundario">Ver</button>
+  </form>
+</div>
+<table>
+  <thead><tr><th>Folio</th><th>Huésped</th><th>Hab.</th><th>Entrada</th><th>Salida</th>
+    <th>Estado</th><th class="num">Saldo</th><th></th></tr></thead>
+  <tbody>
+  {% for r in llegadas %}
+    <tr class="{{ 'atrasada' if r.check_in < hoy }}">
+      <td><a href="/reservaciones/{{ r.id }}">#{{ r.id }}</a></td>
+      <td>{{ r.huesped }}</td><td>{{ r.habitacion }}</td>
+      <td>{{ r.check_in }}{% if r.check_in < hoy %} <small>atrasada</small>{% elif r.check_in == hoy %} <small>hoy</small>{% endif %}</td>
+      <td>{{ r.check_out }}</td>
+      <td><span class="estado estado-{{ r.estado }}">{{ r.estado }}</span></td>
+      <td class="num">{{ r.saldo|dinero }}</td>
+      <td class="acciones">
+        {% if r.estado == 'confirmada' %}
+          <form method="post" action="/estancias/{{ r.id }}/check-in"
+                {% if r.check_in > hoy %}onsubmit="return confirm('La llegada es el {{ r.check_in }}. ¿Hacer check-in anticipado?')"{% endif %}>
+            <button class="primario">Check-in</button></form>
+        {% else %}
+          <a class="boton secundario" href="/pagos/nuevo?reservacion_id={{ r.id }}">Pagar para confirmar</a>
+        {% endif %}
+      </td>
+    </tr>
+  {% else %}
+    <tr><td colspan="8">No hay llegadas en ese periodo.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+<h2>Hospedados ahora ({{ hospedados|length }})</h2>
+<table>
+  <thead><tr><th>Folio</th><th>Huésped</th><th>Hab.</th><th>Check-in real</th><th>Salida</th>
+    <th class="num">Total</th><th class="num">Saldo</th><th></th></tr></thead>
+  <tbody>
+  {% for r in hospedados %}
+    <tr>
+      <td><a href="/reservaciones/{{ r.id }}">#{{ r.id }}</a></td>
+      <td>{{ r.huesped }}</td><td>{{ r.habitacion }}</td>
+      <td>{{ r.check_in_real|fecha_hora }}</td>
+      <td>{{ r.check_out }}{% if r.check_out < hoy %} <small>vencida</small>{% elif r.check_out == hoy %} <small>hoy</small>{% endif %}</td>
+      <td class="num">{{ r.total|dinero }}</td>
+      <td class="num {{ 'pendiente-pago' if r.saldo > 0 }}">{{ r.saldo|dinero }}</td>
+      <td class="acciones">
+        {% if r.saldo > 0 %}<a class="boton secundario" href="/pagos/nuevo?reservacion_id={{ r.id }}">Cobrar</a>{% endif %}
+        <form method="post" action="/estancias/{{ r.id }}/check-out"><button class="primario">Check-out</button></form>
+      </td>
+    </tr>
+  {% else %}
+    <tr><td colspan="8">No hay huéspedes hospedados.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

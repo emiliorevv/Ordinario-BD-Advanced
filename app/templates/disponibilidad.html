@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block titulo %}Disponibilidad{% endblock %}
+{% block contenido %}
+<h1>Disponibilidad por fechas</h1>
+<p class="sub">Habitaciones activas sin reservaciones que se traslapen con las fechas. El precio es la tarifa vigente al día de entrada.</p>
+
+<form method="get" class="filtros tarjeta">
+  <label>Entrada <input type="date" name="check_in" value="{{ check_in }}" required></label>
+  <label>Salida <input type="date" name="check_out" value="{{ check_out }}" required></label>
+  <label>Tipo
+    <select name="tipo_id">
+      <option value="">Todos</option>
+      {% for t in tipos %}
+        <option value="{{ t.id }}" {{ 'selected' if t.id == tipo_id }}>{{ t.nombre }} (hasta {{ t.capacidad_max }})</option>
+      {% endfor %}
+    </select>
+  </label>
+  <button type="submit">Buscar</button>
+</form>
+
+{% if error %}<p class="aviso aviso-error">{{ error }}</p>{% endif %}
+
+{% if resultados is not none %}
+  <h2>{{ resultados|length }} habitación(es) libres · {{ noches }} noche(s)</h2>
+  {% if resultados %}
+  <table>
+    <thead><tr><th>Habitación</th><th>Tipo</th><th>Piso</th><th>Capacidad</th><th>Reseñas</th>
+      <th class="num">Precio/noche</th><th class="num">Total estancia</th><th></th></tr></thead>
+    <tbody>
+    {% for h in resultados %}
+      <tr>
+        <td><b>{{ h.numero }}</b></td><td>{{ h.tipo }}</td><td>{{ h.piso }}</td>
+        <td>{{ h.capacidad_max }}</td>
+        <td>{% if h.resenas %}<span class="estrellas">{{ h.promedio|estrellas }}</span> <small>{{ '%.1f'|format(h.promedio) }} ({{ h.resenas }})</small>{% else %}<small>sin reseñas</small>{% endif %}</td>
+        <td class="num">{{ h.precio_noche|dinero }}</td>
+        <td class="num">{{ h.total_estancia|dinero }}</td>
+        <td><a class="boton" href="/reservaciones/nueva?habitacion_id={{ h.habitacion_id }}&check_in={{ check_in }}&check_out={{ check_out }}">Reservar</a></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p>No hay habitaciones libres en esas fechas.</p>{% endif %}
+{% endif %}
+{% endblock %}

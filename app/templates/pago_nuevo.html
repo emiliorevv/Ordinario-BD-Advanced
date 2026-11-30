@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block titulo %}Registrar pago{% endblock %}
+{% block contenido %}
+<h1>Registrar pago</h1>
+
+{% if not r %}
+<form method="get" class="filtros tarjeta">
+  <label>Folio de la reservación <input type="number" name="reservacion_id" min="1" required autofocus></label>
+  <button type="submit">Buscar</button>
+</form>
+{% else %}
+{% if error %}<p class="aviso aviso-error">{{ error }}</p>{% endif %}
+<div class="rejilla">
+  <section class="tarjeta">
+    <h2>Reservación <a href="/reservaciones/{{ r.id }}">#{{ r.id }}</a>
+      <span class="estado estado-{{ r.estado }}">{{ r.estado }}</span></h2>
+    <dl>
+      <dt>Huésped</dt><dd>{{ r.huesped }}</dd>
+      <dt>Habitación</dt><dd>{{ r.habitacion }} · {{ r.tipo }}</dd>
+      <dt>Fechas</dt><dd>{{ r.check_in }} → {{ r.check_out }}</dd>
+      <dt>Total</dt><dd>{{ r.total|dinero }}</dd>
+      <dt>Pagado</dt><dd>{{ r.pagado|dinero }}</dd>
+      <dt>Saldo</dt><dd><b>{{ r.saldo|dinero }}</b></dd>
+    </dl>
+  </section>
+  <section class="tarjeta">
+    <h2>Pago</h2>
+    {% if r.saldo <= 0 %}<p class="aviso aviso-ok">Esta reservación ya está pagada por completo.</p>{% endif %}
+    <form method="post" action="/pagos/nuevo">
+      <input type="hidden" name="reservacion_id" value="{{ r.id }}">
+      <label>Monto
+        <input type="number" name="monto" step="0.01" min="0.01" value="{{ d.monto }}" required>
+      </label>
+      <label>Método
+        <select name="metodo">
+          {% for m in metodos %}<option value="{{ m }}" {{ 'selected' if m == d.metodo }}>{{ m|replace('_', ' ') }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>Referencia de autorización <small>(obligatoria si no es efectivo; no se puede repetir)</small>
+        <input type="text" name="referencia" maxlength="80" value="{{ d.referencia or '' }}">
+      </label>
+      <button type="submit">Registrar pago</button>
+    </form>
+  </section>
+</div>
+{% endif %}
+{% endblock %}
