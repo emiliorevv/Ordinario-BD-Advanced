@@ -140,7 +140,13 @@ for paso in "${PASOS[@]}"; do
     printf '  %-34s ' "$(basename "${paso}")"
     inicio=$(date +%s)
 
-    if [ "${paso}" = "sql/06_datos_prueba.sql" ]; then
+    if [ "${paso}" = "sql/05_usuarios_roles.sql" ]; then
+        salida=$(correr -v clave_recepcion="${CLAVE_RECEPCION:-}" \
+                        -v clave_gerencia="${CLAVE_GERENCIA:-}" \
+                        -v clave_auditoria="${CLAVE_AUDITORIA:-}" \
+                        < "${archivo}" 2>&1) || fallar "${paso}" "${salida}"
+        FALTAN_CLAVES=$(printf '%s\n' "${salida}" | grep -i 'sin clave en el .env' || true)
+    elif [ "${paso}" = "sql/06_datos_prueba.sql" ]; then
         salida=$(correr -v habitaciones="${HABITACIONES}" \
                         -v huespedes="${HUESPEDES}" \
                         -v reservas_por_habitacion="${RESERVAS}" \
@@ -154,6 +160,14 @@ done
 
 echo
 echo "listo en $(( $(date +%s) - INICIO_TOTAL ))s"
+
+if [ -n "${FALTAN_CLAVES:-}" ]; then
+    echo
+    echo "AVISO ${FALTAN_CLAVES#*WARNING:  }"
+    echo "      Se les asigno una clave aleatoria irrecuperable: esos roles NO"
+    echo "      pueden conectarse. Definir CLAVE_RECEPCION, CLAVE_GERENCIA y"
+    echo "      CLAVE_AUDITORIA en el .env, o ponerlas con ALTER ROLE."
+fi
 
 if [ "${SOLO_ESQUEMA}" -eq 0 ]; then
     echo

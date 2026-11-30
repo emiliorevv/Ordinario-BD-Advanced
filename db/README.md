@@ -58,6 +58,53 @@ export PGPASSWORD='...'   # o mejor, ponerla en ~/.pgpass con permisos 600
 Con `--docker` se ignora la URI y se usa el socket local del contenedor, porque
 ahí el destino es, por definición, la base de ese contenedor.
 
+### Las contraseñas de los roles no están en el repositorio
+
+`05_usuarios_roles.sql` **no** trae las contraseñas escritas. Las recibe como
+variables de psql, y `aplicar.sh` las toma del `.env`:
+
+```
+CLAVE_RECEPCION=...
+CLAVE_GERENCIA=...
+CLAVE_AUDITORIA=...
+```
+
+Si alguna viene vacía, el script **no** usa un valor por omisión conocido:
+asigna una contraseña aleatoria de 64 caracteres que no se imprime en ningún
+lado, de modo que ese rol queda inservible en lugar de quedar abierto con una
+clave que cualquiera puede leer en GitHub. Al terminar avisa cuáles quedaron
+así:
+
+```
+AVISO sin clave en el .env: app_recepcion, app_gerencia, app_auditoria
+      Se les asigno una clave aleatoria irrecuperable: esos roles NO
+      pueden conectarse. Definir CLAVE_RECEPCION, CLAVE_GERENCIA y
+      CLAVE_AUDITORIA en el .env, o ponerlas con ALTER ROLE.
+```
+
+Esto importa porque la base puede estar expuesta a internet. Con una clave
+escrita en el script, cualquiera con el enlace del repositorio podría
+conectarse.
+
+### Correr contra una base gestionada (Supabase, RDS, Cloud SQL)
+
+Los scripts funcionan en un entorno donde el usuario **no** es superusuario,
+pero hacen falta dos permisos que el superusuario se salta:
+
+```sql
+GRANT hotel_owner TO CURRENT_USER;
+GRANT USAGE, CREATE ON SCHEMA public TO hotel_owner;
+```
+
+Los dos están en `05_usuarios_roles.sql`. El primero es porque desde
+PostgreSQL 16 ceder la propiedad de una tabla exige poder hacer `SET ROLE` al
+rol destino; el segundo porque al cambiar de dueño PostgreSQL verifica que el
+*nuevo* dueño tenga `CREATE` en el esquema.
+
+Lo que **no** se puede aplicar en una base gestionada es `config/pg_hba.conf`
+ni `config/postgresql-hotel.conf`: ahí el servidor no es tuyo. Esa parte se
+demuestra con el PostgreSQL en Docker.
+
 Los scripts de `backup/` no leen el `.env`: usan `PGHOST`, `PGUSER` y
 `PGDATABASE` porque corren en el servidor, donde lo normal es combinarlas con
 `~/.pgpass`.

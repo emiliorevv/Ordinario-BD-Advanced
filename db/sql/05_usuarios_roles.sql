@@ -1,3 +1,18 @@
+\if :{?clave_recepcion}
+\else
+  \set clave_recepcion ''
+\endif
+
+\if :{?clave_gerencia}
+\else
+  \set clave_gerencia ''
+\endif
+
+\if :{?clave_auditoria}
+\else
+  \set clave_auditoria ''
+\endif
+
 DO $$
 DECLARE
     v_rol TEXT;
@@ -20,6 +35,10 @@ BEGIN
         CREATE ROLE hotel_owner NOLOGIN;
     END IF;
 END $$;
+
+GRANT hotel_owner TO CURRENT_USER;
+
+GRANT USAGE, CREATE ON SCHEMA public TO hotel_owner;
 
 DO $$
 DECLARE
@@ -51,9 +70,43 @@ CREATE ROLE rol_recepcionista NOLOGIN;
 CREATE ROLE rol_gerente       NOLOGIN;
 CREATE ROLE rol_auditor       NOLOGIN;
 
-CREATE ROLE app_recepcion LOGIN PASSWORD 'CAMBIAR_clave_recepcion' IN ROLE rol_recepcionista;
-CREATE ROLE app_gerencia  LOGIN PASSWORD 'CAMBIAR_clave_gerencia'  IN ROLE rol_gerente;
-CREATE ROLE app_auditoria LOGIN PASSWORD 'CAMBIAR_clave_auditoria' IN ROLE rol_auditor;
+\o /dev/null
+SELECT set_config('hotel.clave_recepcion', :'clave_recepcion', false),
+       set_config('hotel.clave_gerencia',  :'clave_gerencia',  false),
+       set_config('hotel.clave_auditoria', :'clave_auditoria', false);
+\o
+
+DO $$
+DECLARE
+    v_sin_clave TEXT[] := '{}';
+    v_clave     TEXT;
+BEGIN
+    v_clave := NULLIF(current_setting('hotel.clave_recepcion', true), '');
+    IF v_clave IS NULL THEN
+        v_clave := replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '');
+        v_sin_clave := array_append(v_sin_clave, 'app_recepcion');
+    END IF;
+    EXECUTE format('CREATE ROLE app_recepcion LOGIN PASSWORD %L IN ROLE rol_recepcionista', v_clave);
+
+    v_clave := NULLIF(current_setting('hotel.clave_gerencia', true), '');
+    IF v_clave IS NULL THEN
+        v_clave := replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '');
+        v_sin_clave := array_append(v_sin_clave, 'app_gerencia');
+    END IF;
+    EXECUTE format('CREATE ROLE app_gerencia LOGIN PASSWORD %L IN ROLE rol_gerente', v_clave);
+
+    v_clave := NULLIF(current_setting('hotel.clave_auditoria', true), '');
+    IF v_clave IS NULL THEN
+        v_clave := replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '');
+        v_sin_clave := array_append(v_sin_clave, 'app_auditoria');
+    END IF;
+    EXECUTE format('CREATE ROLE app_auditoria LOGIN PASSWORD %L IN ROLE rol_auditor', v_clave);
+
+    IF array_length(v_sin_clave, 1) > 0 THEN
+        RAISE WARNING 'sin clave en el .env: %', array_to_string(v_sin_clave, ', ');
+        RAISE WARNING 'se les asigno una clave aleatoria irrecuperable; no podran conectarse hasta que se les ponga una con ALTER ROLE';
+    END IF;
+END $$;
 
 GRANT rol_recepcionista TO rol_gerente;
 
