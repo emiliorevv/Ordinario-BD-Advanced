@@ -19,8 +19,15 @@ cp .env.example .env            # y pega tu connection string
 | `evidencia/02_explain.js` | `explain("executionStats")` sin índice y con índice de las 5 consultas frecuentes. La salida está en `evidencia/02_explain.txt`. |
 | `03_usuarios_roles_atlas.sh` | Crea los 4 roles y 4 usuarios con la Atlas CLI (se corre directo, no con `run.sh`). Se puede volver a correr. |
 | `tests/03_roles.test.js` | Se conecta como cada usuario y prueba lo que puede y no puede hacer |
+| `04_datos_prueba.js` | 50 perfiles, 40 reseñas, 20 acumulados y 481 eventos, con los mismos ids que los datos de prueba de PostgreSQL. Se puede volver a correr. |
+| `respaldo_mongo.sh` | `mongodump` de la base `hotel` a `backup/out/mongo_hotel_<fecha>.archive.gz` |
+| `restaurar_mongo.sh <archivo>` | `mongorestore --drop` desde un respaldo (pide confirmación) |
+
+Orden para una base nueva: `01` → `02` → `03` → `04`. Las pruebas usan ids desde 999001, así que no chocan con los datos de prueba.
 
 Si `00_verificar_conexion.js` termina con `Transacciones: OK`, la base sirve para el proyecto.
+
+Esquema completo: [DICCIONARIO.md](DICCIONARIO.md).
 
 ## Configurar MongoDB Atlas (una sola vez)
 
@@ -71,3 +78,15 @@ Las contraseñas se generan al azar la primera vez y se guardan **solo** en `.en
 - No admite JavaScript del lado del servidor (`$where`, map-reduce).
 - `mongodump` / `mongorestore` no pueden usar `--dumpDbUsersAndRoles` ni `--oplog`, ni acceder a la base `admin`.
 - Atlas puede pausar el cluster tras 30 días sin conexiones.
+
+## Respaldo y restauración
+
+```bash
+./db/nosql/respaldo_mongo.sh                                   # crea backup/out/mongo_hotel_<fecha>.archive.gz
+./db/nosql/restaurar_mongo.sh backup/out/mongo_hotel_<fecha>.archive.gz
+```
+
+- El archivo trae **documentos, índices y validadores** de cada colección (probado: después de restaurar quedaron iguales).
+- **No** trae usuarios ni roles, porque Atlas no permite `--dumpDbUsersAndRoles`. Se recrean con `03_usuarios_roles_atlas.sh`.
+- `mongodump` lee de un nodo secundario (`--readPreference=secondary`) para no cargar al primario.
+- Subirlo a la nube, programarlo y borrar respaldos viejos lo hace `backup/respaldo.py` (Persona 3), que llama a `respaldo_mongo.sh`.
