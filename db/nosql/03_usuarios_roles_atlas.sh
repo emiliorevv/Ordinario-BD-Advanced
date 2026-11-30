@@ -13,7 +13,7 @@
 #   db.getSiblingDB("admin").createRole({ role: "rol_auditor",
 #     privileges: [{ resource: { db: "hotel", collection: "" }, actions: ["find", "listCollections"] }],
 #     roles: [] })
-#   db.getSiblingDB("admin").createUser({ user: "hotel_auditor", pwd: "...", roles: ["rol_auditor"] })
+#   db.getSiblingDB("admin").createUser({ user: "app_auditoria", pwd: "...", roles: ["rol_auditor"] })
 set -euo pipefail
 
 DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -63,6 +63,12 @@ aplicar_rol rol_app_servicio  "$ROL_APP_SERVICIO"
 # ---------------------------------------------------------------------------
 # Usuarios: uno por rol de la app (la seguridad la aplica la base, no la UI)
 # + app_user para procesos internos (reintentos del outbox, sección 3.4).
+#
+# Se llaman IGUAL que los usuarios de PostgreSQL (db/sql/05_usuarios_roles.sql)
+# y usan la MISMA contraseña (PASS_APP_* en .env), así el login de la app pide
+# una sola credencial y con ella se conecta a las dos bases.
+# Correr el script de nuevo vuelve a aplicar la contraseña de .env: si cambia la
+# de PostgreSQL, se actualiza PASS_APP_* y se corre otra vez.
 # ---------------------------------------------------------------------------
 usuarios_existentes="$(atlas dbusers list "${P[@]}" -o json | python3 -c 'import json,sys; print(" ".join(u["username"] for u in json.load(sys.stdin).get("results", [])))')"
 
@@ -80,8 +86,8 @@ aplicar_usuario() { # usuario rol VARIABLE_PASSWORD descripcion
   local usuario="$1" rol="$2" var="$3" desc="$4"
   asegurar_password "$var"
   if [[ " $usuarios_existentes " == *" $usuario "* ]]; then
-    # No cambia la contraseña de usuarios existentes, solo su rol.
-    atlas dbusers update "$usuario" --role "$rol" "${P[@]}" >/dev/null
+    # Reaplica rol y contraseña (por si cambió la de PostgreSQL en .env).
+    atlas dbusers update "$usuario" --role "$rol" --password "${!var}" "${P[@]}" >/dev/null
     echo "usuario actualizado  $usuario -> $rol"
   else
     atlas dbusers create --username "$usuario" --password "${!var}" --role "$rol" --desc "$desc" "${P[@]}" >/dev/null
@@ -89,10 +95,18 @@ aplicar_usuario() { # usuario rol VARIABLE_PASSWORD descripcion
   fi
 }
 
-aplicar_usuario hotel_recepcionista rol_recepcionista MONGO_PASS_RECEPCIONISTA "App: rol recepcionista"
-aplicar_usuario hotel_gerente       rol_gerente       MONGO_PASS_GERENTE       "App: rol gerente"
-aplicar_usuario hotel_auditor       rol_auditor       MONGO_PASS_AUDITOR       "App: rol auditor (solo lectura)"
-aplicar_usuario app_user            rol_app_servicio  MONGO_PASS_APP_USER      "Procesos internos (outbox)"
+aplicar_usuario app_recepcion rol_recepcionista PASS_APP_RECEPCION  "App: rol recepcionista (mismo usuario en PG)"
+aplicar_usuario app_gerencia  rol_gerente       PASS_APP_GERENCIA   "App: rol gerente (mismo usuario en PG)"
+aplicar_usuario app_auditoria rol_auditor       PASS_APP_AUDITORIA  "App: rol auditor, solo lectura (mismo usuario en PG)"
+aplicar_usuario app_user      rol_app_servicio  MONGO_PASS_APP_USER "Procesos internos (outbox), solo Mongo"
+
+# Usuarios con los nombres anteriores (antes de alinearlos con PostgreSQL).
+for viejo in hotel_recepcionista hotel_gerente hotel_auditor; do
+  if [[ " $usuarios_existentes " == *" $viejo "* ]]; then
+    atlas dbusers delete "$viejo" --force "${P[@]}" >/dev/null
+    echo "usuario eliminado    $viejo (reemplazado por su equivalente app_*)"
+  fi
+done
 
 echo
 echo "Listo. En el cluster gratuito los cambios tardan hasta ~30 s en aplicarse."

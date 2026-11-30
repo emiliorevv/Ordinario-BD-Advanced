@@ -18,7 +18,7 @@ let fallas = 0;
 
 function conectar(usuario, variable) {
   const pass = process.env[variable];
-  if (!pass) { print(`Falta ${variable} en .env (corre 03_usuarios_roles_atlas.sh)`); quit(1); }
+  if (!pass) { print(`Falta ${variable} en .env (misma contraseña que el usuario en PostgreSQL; corre 03_usuarios_roles_atlas.sh)`); quit(1); }
   const uri = `mongodb+srv://${usuario}:${encodeURIComponent(pass)}@${host}/?retryWrites=true&w=majority&appName=hotel-bda`;
   return new Mongo(uri).getDB(nombreDb);
 }
@@ -50,15 +50,15 @@ const evento = (usuario, rol) => ({
 });
 
 // ---------- recepcionista ----------
-print("hotel_recepcionista (rol_recepcionista)");
-const recep = conectar("hotel_recepcionista", "MONGO_PASS_RECEPCIONISTA");
+print("app_recepcion (rol_recepcionista)");
+const recep = conectar("app_recepcion", "PASS_APP_RECEPCION");
 permitido("recepcionista", "crear un perfil de huésped", () =>
   recep.perfiles_huesped.insertOne({ huesped_id: ID, preferencias: { tipo_cama: "king" }, alergias: [], notas: [], version: 0, actualizado: ahora }));
 permitido("recepcionista", "editar el perfil con bloqueo optimista", () => {
   const r = recep.perfiles_huesped.updateOne({ huesped_id: ID, version: 0 }, { $set: { "preferencias.piso": "alto", actualizado: ahora }, $inc: { version: 1 } });
   if (r.modifiedCount !== 1) throw new Error("no modificó el documento");
 });
-permitido("recepcionista", "escribir en la bitácora", () => recep.bitacora.insertOne(evento("hotel_recepcionista", "recepcionista")));
+permitido("recepcionista", "escribir en la bitácora", () => recep.bitacora.insertOne(evento("app_recepcion", "recepcionista")));
 permitido("recepcionista", "crear reseña + stats en una transacción", () => {
   const s = recep.getMongo().startSession();
   try {
@@ -74,8 +74,8 @@ denegado("recepcionista", "borrar una reseña", () => recep.resenas.deleteOne({ 
 denegado("recepcionista", "editar la bitácora", () => recep.bitacora.updateOne({ detalle: MARCA }, { $set: { usuario: "otro" } }));
 
 // ---------- gerente ----------
-print("hotel_gerente (rol_gerente, hereda rol_recepcionista)");
-const gerente = conectar("hotel_gerente", "MONGO_PASS_GERENTE");
+print("app_gerencia (rol_gerente, hereda rol_recepcionista)");
+const gerente = conectar("app_gerencia", "PASS_APP_GERENCIA");
 permitido("gerente", "leer la bitácora", () => { if (!gerente.bitacora.findOne({ detalle: MARCA })) throw new Error("no encontró el evento"); });
 permitido("gerente", "leer perfiles (heredado)", () => gerente.perfiles_huesped.findOne({ huesped_id: ID }));
 permitido("gerente", "borrar una reseña", () => gerente.resenas.deleteOne({ reservacion_id: ID }));
@@ -83,13 +83,13 @@ denegado("gerente", "borrar eventos de la bitácora", () => gerente.bitacora.del
 denegado("gerente", "editar eventos de la bitácora", () => gerente.bitacora.updateOne({ detalle: MARCA }, { $set: { usuario: "otro" } }));
 
 // ---------- auditor ----------
-print("hotel_auditor (rol_auditor)");
-const auditor = conectar("hotel_auditor", "MONGO_PASS_AUDITOR");
+print("app_auditoria (rol_auditor)");
+const auditor = conectar("app_auditoria", "PASS_APP_AUDITORIA");
 permitido("auditor", "leer la bitácora", () => auditor.bitacora.find({ detalle: MARCA }).toArray());
 permitido("auditor", "leer perfiles", () => auditor.perfiles_huesped.findOne({ huesped_id: ID }));
 permitido("auditor", "listar colecciones", () => auditor.getCollectionNames());
 denegado("auditor", "editar un perfil", () => auditor.perfiles_huesped.updateOne({ huesped_id: ID }, { $set: { actualizado: ahora } }));
-denegado("auditor", "escribir en la bitácora", () => auditor.bitacora.insertOne(evento("hotel_auditor", "auditor")));
+denegado("auditor", "escribir en la bitácora", () => auditor.bitacora.insertOne(evento("app_auditoria", "auditor")));
 denegado("auditor", "crear una reseña", () => auditor.resenas.insertOne({ reservacion_id: ID, huesped_id: ID, habitacion_id: ID, tipo_habitacion_id: 1, calificacion: 5, fecha: ahora }));
 
 // ---------- app_user ----------
