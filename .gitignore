@@ -1,17 +1,44 @@
-# Credenciales
+# Credenciales: nunca se suben
 .env
+.env.*
+!.env.example
+*.pgpass
+.pgpass
 
-# Respaldos locales
+# Certificados y llaves TLS
+*.key
+*.crt
+*.pem
+*.p12
+
+# Respaldos
+respaldos/
 backup/out/
-*.archive.gz
 *.dump
+*.archive
+*.archive.gz
+*.gz
+globales_*.sql
+respaldo.log
 
 # Python
 __pycache__/
-*.pyc
+*.py[cod]
 .venv/
+venv/
+env/
+.Python
+
+# MongoDB
+dump/
+data/db/
+
+# Node (tests de nosql)
+node_modules/
 
 # SO / editores
 .DS_Store
-.vscode/
+*.swp
+*~
 .idea/
+.vscode/
