@@ -11,10 +11,12 @@ if [ ! -f "$RAIZ/.env" ]; then
   echo "Falta $RAIZ/.env (cp .env.example .env)" >&2
   exit 1
 fi
+# Lo que venga de la terminal (p. ej. MONGO_DB=otra ./run.sh ...) gana sobre .env.
+MONGO_DB_TERMINAL="${MONGO_DB:-}"
 set -a; . "$RAIZ/.env"; set +a
 
 : "${MONGO_ADMIN_URI:?define MONGO_ADMIN_URI en .env}"
-export MONGO_DB="${MONGO_DB:-hotel}"
+export MONGO_DB="${MONGO_DB_TERMINAL:-${MONGO_DB:-hotel}}"
 
 if [ $# -lt 1 ]; then
   echo "Uso: $0 <script.js> [más scripts...]" >&2

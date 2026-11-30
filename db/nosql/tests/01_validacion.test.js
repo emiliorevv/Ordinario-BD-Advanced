@@ -1,7 +1,7 @@
 // Prueba que los validadores $jsonSchema aceptan documentos correctos y
 // rechazan los incorrectos (código 121 DocumentValidationFailure).
 // No deja basura: borra lo que inserta. Usa ids 999201 para no chocar con los
-// índices únicos ni con 04_datos_prueba.js (ids 1..100).
+// índices únicos ni con los datos de prueba (ids de PostgreSQL).
 //
 //   ./db/nosql/run.sh tests/01_validacion.test.js
 
