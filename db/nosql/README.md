@@ -1,6 +1,6 @@
 # NoSQL — MongoDB Atlas (Persona 2)
 
-La base no relacional vive en **MongoDB Atlas**, cluster gratuito: MongoDB 8.0, replica set de 3 nodos, TLS y autenticación siempre activos. Ahí se conectan los tres integrantes y la app, y es la que se muestra en el video (escena 7, conexión remota).
+La base no relacional vive en **MongoDB Atlas**, cluster gratuito `ReservaPro` (proyecto `Project 0`, host `reservapro.uxsp0gh.mongodb.net`): MongoDB 8.0, replica set de 3 nodos, TLS y autenticación siempre activos. Ahí se conectan los tres integrantes y la app, y es la que se muestra en el video (escena 7, conexión remota).
 
 ## Correr los scripts
 
@@ -14,21 +14,42 @@ cp .env.example .env            # y pega tu connection string
 | `00_verificar_conexion.js` | Revisa replica set, versión, usuario y transacciones (commit y abort) |
 | `01_create_collections.js` | Crea `resenas`, `perfiles_huesped`, `bitacora` y `stats_habitacion` con `$jsonSchema`. Se puede volver a correr. |
 | `tests/01_validacion.test.js` | Prueba que los validadores aceptan y rechazan lo que deben |
+| `03_usuarios_roles_atlas.sh` | Crea los 4 roles y 4 usuarios con la Atlas CLI (se corre directo, no con `run.sh`). Se puede volver a correr. |
+| `tests/03_roles.test.js` | Se conecta como cada usuario y prueba lo que puede y no puede hacer |
 
 Si `00_verificar_conexion.js` termina con `Transacciones: OK`, la base sirve para el proyecto.
 
 ## Configurar MongoDB Atlas (una sola vez)
 
 1. Crea una cuenta en <https://www.mongodb.com/cloud/atlas/register>.
-2. **Create cluster** → plan **Free**. Elige un proveedor y una región cercana (por ejemplo AWS `us-east-1`). Nombre: `hotel-bda`.
-3. **Database Access** → **Add New Database User**:
-   - Usuario `hotel_admin`, autenticación por contraseña (SCRAM).
-   - Rol integrado **Atlas admin**. Solo se usa para correr los scripts de administración; la app usa otros usuarios (PR de roles).
+2. **Create cluster** → plan **Free**. Nuestro cluster se llama `ReservaPro`.
+3. **Database Access**: el usuario que crea el onboarding de Atlas (en nuestro caso `emiliorevueltas_db_user`) tiene el rol **Atlas admin**. Solo se usa para correr los scripts de administración; la app usa los usuarios por rol (ver abajo).
 4. **Network Access** → **Add IP Address**: agrega la IP de cada integrante. Usa `0.0.0.0/0` solo de forma temporal para grabar el video.
 5. **Connect** → **Drivers** → copia el *connection string* (`mongodb+srv://...`) y pégalo en `.env` como `MONGO_ADMIN_URI`, **entre comillas**.
 6. Corre `./db/nosql/run.sh 00_verificar_conexion.js`. Debe decir `(Atlas)` y `Transacciones: OK`.
 
 Para invitar a los demás integrantes: **Project → Access Manager → Invite to Project**.
+
+## Roles y usuarios
+
+```bash
+atlas auth login                         # una vez, abre el navegador
+./db/nosql/03_usuarios_roles_atlas.sh    # crea/actualiza roles y usuarios
+./db/nosql/run.sh tests/03_roles.test.js # prueba los permisos
+```
+
+Las contraseñas se generan al azar la primera vez y se guardan **solo** en `.env` (`MONGO_PASS_*`). Quien no corra el script se las pide al admin por un canal privado.
+
+| Usuario | Rol | `perfiles_huesped` | `resenas` | `stats_habitacion` | `bitacora` |
+|---|---|---|---|---|---|
+| `hotel_recepcionista` | `rol_recepcionista` | leer, crear, editar | leer, crear | leer, crear, editar | **solo insertar** |
+| `hotel_gerente` | `rol_gerente` (hereda recepcionista) | + borrar | + editar, borrar | igual | insertar + **leer** |
+| `hotel_auditor` | `rol_auditor` | leer | leer | leer | leer |
+| `app_user` | `rol_app_servicio` (outbox) | leer, crear, editar | — | — | solo insertar |
+
+- **La bitácora es inmutable:** ningún rol de la app puede editar ni borrar eventos, ni siquiera el gerente.
+- Todos los roles tienen `listCollections` para poder navegar en Compass.
+- En Atlas, una acción no permitida responde `AtlasError` (código 8000): `user is not allowed to do action [insert] on [hotel.bitacora]`. En MongoDB autogestionado sería `Unauthorized` (código 13).
 
 ## Lo que Atlas maneja por nosotros (y cómo lo documentamos)
 
