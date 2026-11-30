@@ -14,6 +14,9 @@ cp .env.example .env            # y pega tu connection string
 | `00_verificar_conexion.js` | Revisa replica set, versión, usuario y transacciones (commit y abort) |
 | `01_create_collections.js` | Crea `resenas`, `perfiles_huesped`, `bitacora` y `stats_habitacion` con `$jsonSchema`. Se puede volver a correr. |
 | `tests/01_validacion.test.js` | Prueba que los validadores aceptan y rechazan lo que deben |
+| `02_indices.js` | Crea 8 índices (compuestos, únicos y TTL de 2 años en la bitácora; `BITACORA_TTL_DIAS=0` lo desactiva). Se puede volver a correr. |
+| `tests/02_indices.test.js` | Revisa que existan los índices y que los únicos rechacen duplicados |
+| `evidencia/02_explain.js` | `explain("executionStats")` sin índice y con índice de las 5 consultas frecuentes. La salida está en `evidencia/02_explain.txt`. |
 | `03_usuarios_roles_atlas.sh` | Crea los 4 roles y 4 usuarios con la Atlas CLI (se corre directo, no con `run.sh`). Se puede volver a correr. |
 | `tests/03_roles.test.js` | Se conecta como cada usuario y prueba lo que puede y no puede hacer |
 
