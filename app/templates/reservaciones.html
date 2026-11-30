@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block titulo %}Reservaciones{% endblock %}
+{% block contenido %}
+<div class="encabezado">
+  <h1>Reservaciones</h1>
+  <a class="boton" href="/disponibilidad">+ Nueva reservación</a>
+</div>
+
+<form method="get" class="filtros tarjeta">
+  <label>Buscar <input type="search" name="q" value="{{ q }}" placeholder="Folio, habitación, huésped o correo"></label>
+  <label>Estado
+    <select name="estado">
+      <option value="">Todos</option>
+      {% for e in estados %}<option value="{{ e }}" {{ 'selected' if e == estado }}>{{ e }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Salida desde <input type="date" name="desde" value="{{ desde }}"></label>
+  <button type="submit">Filtrar</button>
+</form>
+
+<p class="sub">{{ filas|length }} resultado(s){% if filas|length >= 200 %} (se muestran los primeros 200){% endif %}</p>
+<table>
+  <thead><tr><th>Folio</th><th>Huésped</th><th>Hab.</th><th>Entrada</th><th>Salida</th>
+    <th>Estado</th><th class="num">Total</th><th class="num">Saldo</th></tr></thead>
+  <tbody>
+  {% for r in filas %}
+    <tr>
+      <td><a href="/reservaciones/{{ r.id }}">#{{ r.id }}</a></td>
+      <td>{{ r.huesped }}</td><td>{{ r.habitacion }}</td>
+      <td>{{ r.check_in }}</td><td>{{ r.check_out }}</td>
+      <td><span class="estado estado-{{ r.estado }}">{{ r.estado }}</span></td>
+      <td class="num">{{ r.total|dinero }}</td>
+      <td class="num {{ 'pendiente-pago' if r.saldo > 0 and r.estado not in ('cancelada',) }}">{{ r.saldo|dinero }}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="8">No hay reservaciones con esos filtros.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

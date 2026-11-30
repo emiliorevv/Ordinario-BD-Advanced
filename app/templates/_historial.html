@@ -1,0 +1,15 @@
+{# Historial de una entidad en la bitácora. Variables: historial (lista o none), historial_error. #}
+<section class="tarjeta" id="historial">
+  <h2>Historial <span class="base base-mongo">MongoDB · bitácora</span></h2>
+  {% if historial_error %}
+    <p class="aviso aviso-error">🔒 {{ historial_error }}</p>
+  {% elif historial %}
+    <ul class="historial">
+      {% for e in historial %}
+        <li><b>{{ e.accion }}</b> <small>{{ e.entidad }}</small> · {{ e.usuario }} ({{ e.rol }})
+          <small>{{ e.timestamp|fecha_hora }} · {{ e.origen }}</small>
+          {% if e.detalle %}<br><small>{{ e.detalle }}</small>{% endif %}</li>
+      {% endfor %}
+    </ul>
+  {% else %}<p class="sub">Sin eventos.</p>{% endif %}
+</section>

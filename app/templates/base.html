@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block titulo %}Hotel{% endblock %} · Hotel BDA</title>
+  <link rel="stylesheet" href="{{ url_for('static', path='estilo.css') }}">
+</head>
+<body>
+{% if usuario and usuario.demo %}
+<div class="franja-demo">
+  <span><b>MODO DEMO</b> — rol: <b>{{ usuario.rol }}</b> · usuario de BD <code>{{ usuario.usuario_bd }}</code></span>
+  <span class="cambiar">Cambiar a:
+    {% for clave in roles %}{% if clave != usuario.rol %}
+      <form method="post" action="/login/demo/{{ clave }}"><button>{{ clave }}</button></form>
+    {% endif %}{% endfor %}
+  </span>
+</div>
+{% endif %}
+{% if usuario %}
+<header class="barra">
+  <a class="marca" href="/inicio">Hotel BDA</a>
+  <nav>
+    {% for texto, ruta, lista in menu %}
+      <a href="{{ ruta }}" class="{{ '' if lista else 'pendiente' }}">{{ texto }}</a>
+    {% endfor %}
+  </nav>
+  <div class="quien">
+    <span>{{ usuario.nombre }} · <b class="rol rol-{{ usuario.rol }}">{{ usuario.rol }}</b></span>
+    <form method="post" action="/logout"><button class="enlace">Salir</button></form>
+  </div>
+</header>
+{% endif %}
+<main>
+  {% if aviso %}<p class="aviso aviso-{{ aviso.tipo }}">{{ aviso.texto }}</p>{% endif %}
+  {% if resultado_bases %}
+  <aside class="resultado-bases" aria-label="Resultado en las bases">
+    <b>Resultado en las bases</b>
+    <ul>
+      {% for o in resultado_bases %}
+        <li class="{{ 'ok' if o.ok else 'mal' }}"><span class="base base-{{ 'pg' if o.base == 'PostgreSQL' else 'mongo' }}">{{ o.base }}</span>
+          <span class="icono" aria-label="{{ 'correcto' if o.ok else 'error' }}">{{ '✔' if o.ok else '✖' }}</span> <code>{{ o.texto }}</code></li>
+      {% endfor %}
+    </ul>
+  </aside>
+  {% endif %}
+  {% block contenido %}{% endblock %}
+</main>
+</body>
+</html>

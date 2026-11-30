@@ -1,0 +1,41 @@
+{# Campos reutilizables del huésped (PostgreSQL) y de su perfil (MongoDB). #}
+
+{% macro datos(h) %}
+<div class="campos">
+  <label>Nombre <input name="nombre" maxlength="80" value="{{ h.nombre or '' }}" required></label>
+  <label>Apellido <input name="apellido" maxlength="80" value="{{ h.apellido or '' }}" required></label>
+  <label>Correo <input type="email" name="email" maxlength="120" value="{{ h.email or '' }}" required></label>
+  <label>Teléfono <input name="telefono" maxlength="25" value="{{ h.telefono or '' }}" required></label>
+  <label>Documento de identidad <input name="documento_identidad" maxlength="30" value="{{ h.documento_identidad or '' }}" required></label>
+  <label>Fecha de nacimiento <small>(mayor de edad)</small> <input type="date" name="fecha_nacimiento" value="{{ h.fecha_nacimiento or '' }}"></label>
+  <label>Nacionalidad <input name="nacionalidad" maxlength="60" value="{{ h.nacionalidad or '' }}"></label>
+</div>
+{% endmacro %}
+
+{% macro perfil(pref, alergias, otras, tipos_cama, pisos, almohadas) %}
+<div class="campos">
+  <label>Tipo de cama
+    <select name="tipo_cama"><option value="">—</option>
+      {% for o in tipos_cama %}<option {{ 'selected' if pref.tipo_cama == o }}>{{ o }}</option>{% endfor %}
+    </select></label>
+  <label>Piso
+    <select name="piso"><option value="">—</option>
+      {% for o in pisos %}<option {{ 'selected' if pref.piso == o }}>{{ o }}</option>{% endfor %}
+    </select></label>
+  <label>Almohada
+    <select name="almohada"><option value="">—</option>
+      {% for o in almohadas %}<option {{ 'selected' if pref.almohada == o }}>{{ o }}</option>{% endfor %}
+    </select></label>
+  <label>Idioma <input name="idioma" maxlength="30" value="{{ pref.idioma or '' }}"></label>
+  <label>Fumador
+    <select name="fumador"><option value="">—</option>
+      <option value="si" {{ 'selected' if pref.fumador in (true, 'si') }}>Sí</option>
+      <option value="no" {{ 'selected' if pref.fumador in (false, 'no') }}>No</option>
+    </select></label>
+  <label>Temperatura (°C) <input type="number" name="temperatura_c" min="16" max="30" step="0.5" value="{{ pref.temperatura_c if pref.temperatura_c is not none else '' }}"></label>
+</div>
+<label>Alergias <small>(separadas por coma)</small>
+  <input name="alergias" value="{{ alergias }}"></label>
+<label>Otras preferencias <small>(una por línea, <code>clave: valor</code>; el esquema de Mongo admite claves nuevas)</small>
+  <textarea name="otras" rows="3" placeholder="vista: al mar&#10;dieta: vegetariana">{{ otras }}</textarea></label>
+{% endmacro %}

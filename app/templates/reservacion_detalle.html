@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block titulo %}Reservación #{{ r.id }}{% endblock %}
+{% block contenido %}
+<div class="encabezado">
+  <h1>Reservación #{{ r.id }} <span class="estado estado-{{ r.estado }}">{{ r.estado }}</span></h1>
+  <div class="acciones">
+    {% if r.estado not in ('cancelada', 'no_show', 'finalizada') and r.saldo > 0 %}
+      <a class="boton secundario" href="/pagos/nuevo?reservacion_id={{ r.id }}">Registrar pago</a>
+    {% endif %}
+    {% if r.estado == 'confirmada' %}
+      <form method="post" action="/estancias/{{ r.id }}/check-in">
+        <input type="hidden" name="volver" value="/reservaciones/{{ r.id }}">
+        <button class="primario">Check-in</button></form>
+    {% elif r.estado == 'en_curso' %}
+      <form method="post" action="/estancias/{{ r.id }}/check-out">
+        <input type="hidden" name="volver" value="/reservaciones/{{ r.id }}">
+        <button class="primario">Check-out</button></form>
+    {% endif %}
+    {% if r.estado not in ('cancelada', 'finalizada') %}
+    <form method="post" action="/reservaciones/{{ r.id }}/cancelar"
+          onsubmit="return confirm('¿Cancelar la reservación #{{ r.id }}?{% if r.pagado > 0 %} Se reembolsarán {{ r.pagado|dinero }}.{% endif %}')">
+      <button class="peligro">Cancelar reservación</button>
+    </form>
+    {% endif %}
+  </div>
+</div>
+
+<div class="rejilla">
+  <section class="tarjeta">
+    <h2>Estancia</h2>
+    <dl>
+      <dt>Huésped</dt><dd>{{ r.huesped }} · {{ r.huesped_email }}</dd>
+      <dt>Habitación</dt><dd><b>{{ r.habitacion }}</b> · {{ r.tipo }}</dd>
+      <dt>Fechas</dt><dd>{{ r.check_in }} → {{ r.check_out }} ({{ r.noches }} noche(s))</dd>
+      <dt>Huéspedes</dt><dd>{{ r.num_huespedes }}</dd>
+      <dt>Check-in real</dt><dd>{{ r.check_in_real|fecha_hora }}</dd>
+      <dt>Check-out real</dt><dd>{{ r.check_out_real|fecha_hora }}</dd>
+      <dt>Atendió</dt><dd>{{ r.empleado }}</dd>
+      <dt>Creada</dt><dd>{{ r.creada_en|fecha_hora }}</dd>
+    </dl>
+  </section>
+  <section class="tarjeta">
+    <h2>Importes</h2>
+    <dl>
+      <dt>Precio/noche</dt><dd>{{ r.precio_noche|dinero }} <small>(congelado al reservar)</small></dd>
+      <dt>Total</dt><dd><b>{{ r.total|dinero }}</b></dd>
+      <dt>Pagado</dt><dd>{{ r.pagado|dinero }}</dd>
+      <dt>Saldo</dt><dd>{{ r.saldo|dinero }}</dd>
+    </dl>
+  </section>
+</div>
+
+<h2>Pagos</h2>
+<table>
+  <thead><tr><th>#</th><th>Fecha</th><th>Método</th><th>Referencia</th><th>Estado</th><th class="num">Monto</th></tr></thead>
+  <tbody>
+  {% for p in pagos %}
+    <tr><td>{{ p.id }}</td><td>{{ p.pagado_en|fecha_hora }}</td>
+      <td>{{ p.metodo|replace('_', ' ') }}</td><td>{{ p.referencia or '—' }}</td>
+      <td><span class="estado estado-{{ p.estado }}">{{ p.estado }}</span></td>
+      <td class="num">{{ p.monto|dinero }}</td></tr>
+  {% else %}
+    <tr><td colspan="6">Sin pagos.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% include "_historial.html" %}
+<p><a href="/reservaciones">← Todas las reservaciones</a></p>
+{% endblock %}

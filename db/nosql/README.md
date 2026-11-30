@@ -49,13 +49,13 @@ atlas auth login                         # una vez, abre el navegador
 ./db/nosql/run.sh tests/03_roles.test.js # prueba los permisos
 ```
 
-Las contraseñas se generan al azar la primera vez y se guardan **solo** en `.env` (`MONGO_PASS_*`). Quien no corra el script se las pide al admin por un canal privado.
+Los usuarios `app_recepcion`, `app_gerencia` y `app_auditoria` se llaman **igual que en PostgreSQL** (`db/sql/05_usuarios_roles.sql`) y usan **la misma contraseña** (`PASS_APP_*` en `.env`). Así el login de la app pide una sola credencial y con ella se conecta a las dos bases. Si cambia la contraseña en PostgreSQL, se actualiza `PASS_APP_*` y se vuelve a correr el script. `app_user` solo existe en Mongo (`MONGO_PASS_APP_USER`). Las contraseñas viven **solo** en `.env` y se comparten por un canal privado.
 
 | Usuario | Rol | `perfiles_huesped` | `resenas` | `stats_habitacion` | `bitacora` |
 |---|---|---|---|---|---|
-| `hotel_recepcionista` | `rol_recepcionista` | leer, crear, editar | leer, crear | leer, crear, editar | **solo insertar** |
-| `hotel_gerente` | `rol_gerente` (hereda recepcionista) | + borrar | + editar, borrar | igual | insertar + **leer** |
-| `hotel_auditor` | `rol_auditor` | leer | leer | leer | leer |
+| `app_recepcion` | `rol_recepcionista` | leer, crear, editar | leer, crear | leer, crear, editar | **solo insertar** |
+| `app_gerencia` | `rol_gerente` (hereda recepcionista) | + borrar | + editar, borrar | igual | insertar + **leer** |
+| `app_auditoria` | `rol_auditor` | leer | leer | leer | leer |
 | `app_user` | `rol_app_servicio` (outbox) | leer, crear, editar | — | — | solo insertar |
 
 - **La bitácora es inmutable:** ningún rol de la app puede editar ni borrar eventos, ni siquiera el gerente.

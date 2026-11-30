@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block titulo %}{{ titulo }}{% endblock %}
+{% block contenido %}
+<section class="tarjeta">
+  <h1>{{ titulo }}</h1>
+  {% if base %}<p>La operación la rechazó <b>{{ base }}</b> con este mensaje:</p>{% endif %}
+  <pre class="detalle">{{ detalle }}</pre>
+  <p><a href="javascript:history.back()">← Regresar</a></p>
+</section>
+{% endblock %}

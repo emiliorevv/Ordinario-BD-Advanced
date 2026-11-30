@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block titulo %}Reseñas{% endblock %}
+{% block contenido %}
+<h1>Reseñas <span class="base base-mongo">MongoDB</span></h1>
+<p class="sub">Solo se reseña una estancia <b>finalizada</b> (regla 6; la app lo valida en PostgreSQL). La reseña y el promedio de la habitación se guardan en una sola transacción de MongoDB.</p>
+
+<form method="get" class="filtros tarjeta">
+  <label>Habitación
+    <select name="habitacion_id"><option value="">Todas</option>
+      {% for h in habitaciones %}<option value="{{ h.id }}" {{ 'selected' if h.id == habitacion_id }}>{{ h.numero }} · {{ h.tipo }}</option>{% endfor %}
+    </select>
+  </label>
+  <button type="submit">Ver</button>
+</form>
+
+<div class="rejilla">
+  <section>
+    <h2>{{ resenas|length }} reseña(s){% if habitacion_id %} de la habitación{% else %} más recientes{% endif %}</h2>
+    {% for r in resenas %}
+      <article class="tarjeta resena">
+        <div class="encabezado">
+          <span class="estrellas" title="{{ r.calificacion }} de 5">{{ r.calificacion|estrellas }}</span>
+          <small>{{ r.fecha|fecha_hora }}</small>
+        </div>
+        {% if r.comentario %}<p>{{ r.comentario }}</p>{% endif %}
+        {% if r.fotos %}<p class="fotos">{% for f in r.fotos %}<a href="{{ f }}" target="_blank" rel="noopener noreferrer">foto {{ loop.index }}</a> {% endfor %}</p>{% endif %}
+        <small>{{ r.huesped }} · habitación {{ r.habitacion }} · <a href="/reservaciones/{{ r.reservacion_id }}">reservación #{{ r.reservacion_id }}</a></small>
+      </article>
+    {% else %}<p class="sub">No hay reseñas.</p>{% endfor %}
+  </section>
+
+  <section>
+    <h2>Promedio por habitación <small><code>stats_habitacion</code></small></h2>
+    <table>
+      <thead><tr><th>Hab.</th><th>Tipo</th><th>Promedio</th><th class="num">Reseñas</th></tr></thead>
+      <tbody>
+      {% for h in resumen %}
+        <tr><td><a href="/resenas?habitacion_id={{ h.id }}">{{ h.numero }}</a></td><td>{{ h.tipo }}</td>
+          <td><span class="estrellas">{{ h.promedio|estrellas }}</span> {{ '%.1f'|format(h.promedio) }}</td>
+          <td class="num">{{ h.total }}</td></tr>
+      {% else %}<tr><td colspan="4">Sin datos.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+
+    <h2>Estancias por reseñar</h2>
+    <table>
+      <thead><tr><th>Folio</th><th>Huésped</th><th>Hab.</th><th>Salida</th><th></th></tr></thead>
+      <tbody>
+      {% for p in pendientes %}
+        <tr><td>#{{ p.id }}</td><td>{{ p.huesped }}</td><td>{{ p.habitacion }}</td><td>{{ p.check_out }}</td>
+          <td><a class="boton secundario" href="/resenas/nueva?reservacion_id={{ p.id }}">Reseñar</a></td></tr>
+      {% else %}<tr><td colspan="5">Todas las estancias finalizadas ya tienen reseña.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </section>
+</div>
+{% endblock %}
