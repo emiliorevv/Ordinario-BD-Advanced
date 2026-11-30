@@ -142,7 +142,8 @@ def crear(sesion: dict, d: NuevaReserva) -> int:
                                %s::text, %s::int, %s::varchar, %s::smallint) AS id""",
             params).fetchone()["id"]
 
-    rid = db_postgres.transaccion(sesion["rol"], txn)   # reintenta 40001/40P01; 23P01 no
+    rid = db_postgres.transaccion(   # reintenta 40001/40P01; 23P01 no
+        sesion["rol"], txn, etiqueta="reservar() → reservación #{r} + pago inicial, en una transacción")
 
     nueva = obtener(sesion["rol"], rid)
     bitacora.registrar(sesion, "crear", "reservacion", rid, despues=resumen(nueva),
@@ -154,7 +155,8 @@ def cancelar(sesion: dict, reservacion_id: int) -> None:
     antes = obtener(sesion["rol"], reservacion_id)
     db_postgres.transaccion(sesion["rol"], lambda conn: conn.execute(
         "SELECT cancelar_reservacion(%s::int, %s::int)",
-        (reservacion_id, sesion["empleado_id"])))
+        (reservacion_id, sesion["empleado_id"])),
+        etiqueta=f"cancelar_reservacion() → reservación #{reservacion_id} cancelada")
     despues = obtener(sesion["rol"], reservacion_id)
     reembolso = antes["pagado"] if antes else 0
     bitacora.registrar(sesion, "cancelar", "reservacion", reservacion_id,

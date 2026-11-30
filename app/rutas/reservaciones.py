@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import RedirectResponse
 
 from app.errores import ErrorApp, ErrorNegocio
-from app.servicios import resenas, reservas
+from app.servicios import bitacora, resenas, reservas
 from app.web import avisar, render, sesion_actual
 
 router = APIRouter()
@@ -123,8 +123,10 @@ def detalle(request: Request, reservacion_id: int, s: dict = Depends(sesion_actu
     if not r:
         return render(request, "error.html", 404, titulo="Reservación no encontrada",
                       detalle=f"No existe la reservación #{reservacion_id}.")
+    historial, historial_error = bitacora.historial(s["rol"], ["reservacion"], reservacion_id)
     return render(request, "reservacion_detalle.html", r=r,
-                  pagos=reservas.pagos(s["rol"], reservacion_id))
+                  pagos=reservas.pagos(s["rol"], reservacion_id),
+                  historial=historial, historial_error=historial_error)
 
 
 @router.post("/reservaciones/{reservacion_id}/cancelar")

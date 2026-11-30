@@ -17,7 +17,7 @@ from pymongo.errors import DuplicateKeyError, PyMongoError
 from pymongo.read_concern import ReadConcern
 from pymongo.write_concern import WriteConcern
 
-from app import db_mongo, db_postgres
+from app import db_mongo, db_postgres, resultado
 from app.errores import ErrorNegocio
 from app.servicios import bitacora
 
@@ -149,6 +149,8 @@ def crear(sesion: dict, reservacion_id: int, calificacion: int, comentario: str 
     except PyMongoError as e:
         raise db_mongo.traducir_error(e) from e
 
+    resultado.anotar("MongoDB", True, f"transacción: resenas.insertOne ({calificacion}★) + "
+                                      f"stats_habitacion.updateOne($inc) → commitTransaction")
     bitacora.registrar(sesion, "crear", "resena", resena_id, despues=resena, origen="mongo",
                        detalle=f"Reservación #{reservacion_id}, habitación {r['habitacion']}")
     return str(resena_id)

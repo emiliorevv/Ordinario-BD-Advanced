@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import RedirectResponse
 
 from app.errores import ConflictoVersion, ErrorNegocio
-from app.servicios import huespedes as svc
+from app.servicios import bitacora, huespedes as svc
 from app.web import avisar, render, sesion_actual
 
 router = APIRouter()
@@ -68,7 +68,9 @@ def detalle(request: Request, huesped_id: int, s: dict = Depends(sesion_actual))
         return render(request, "error.html", 404, titulo="Huésped no encontrado",
                       detalle=f"No existe el huésped #{huesped_id}.")
     p = svc.perfil(s["rol"], huesped_id)
+    historial, historial_error = bitacora.historial(s["rol"], ["huesped", "perfil_huesped"], huesped_id)
     return render(request, "huesped_detalle.html", h=h, p=p,
+                  historial=historial, historial_error=historial_error,
                   otras=svc.otras_como_texto(p["preferencias"] if p else None),
                   reservaciones=svc.reservaciones(s["rol"], huesped_id), **_opciones())
 

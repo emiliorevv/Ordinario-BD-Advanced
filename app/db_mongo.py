@@ -16,7 +16,7 @@ from pymongo import MongoClient
 from pymongo.database import Database
 from pymongo.errors import OperationFailure, PyMongoError
 
-from app import config
+from app import config, resultado
 from app.errores import CredencialesInvalidas, ErrorApp, ErrorNegocio, PermisoDenegado, SesionExpirada
 
 log = logging.getLogger(__name__)
@@ -109,7 +109,12 @@ def cerrar_todos() -> None:
         c.close()
 
 
-def traducir_error(e: PyMongoError) -> ErrorApp:
+def traducir_error(e: PyMongoError, anotar: bool = True) -> ErrorApp:
+    """anotar=False para lecturas cuyo rechazo ya se muestra en la página (p. ej. el 🔒 del historial)."""
+    codigo = getattr(e, "code", None)
+    texto = ((getattr(e, "details", None) or {}).get("errmsg") or str(e)).splitlines()[0][:200]
+    if anotar:
+        resultado.anotar("MongoDB", False, f"{codigo or ''} {texto}".strip())
     if isinstance(e, OperationFailure):
         msg = (e.details or {}).get("errmsg", str(e))
         if e.code in CODIGOS_SIN_PERMISO:

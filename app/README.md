@@ -27,6 +27,7 @@ La contraseña es **la misma en PostgreSQL y en MongoDB**. Está en `.env` como 
 - El login muestra botones "Entrar como … (demo)". El servidor toma la contraseña de `.env` y nunca la manda al navegador.
 - Una franja amarilla "MODO DEMO" permite cambiar de rol sin cerrar sesión.
 - El menú muestra todas las pantallas a todos los roles. Si el rol no puede hacer algo, **lo rechaza la base**, no la app.
+- Después de cada acción aparece el panel **"Resultado en las bases"** con lo que pasó en cada una. Por ejemplo, `PostgreSQL ✔ reservar() → reservación #123 (COMMIT)` y `MongoDB ✔ bitacora.insertOne → crear reservacion #123`, o `PostgreSQL ✖ 42501 permission denied for function cancelar_reservacion (ROLLBACK)`.
 
 ## Cómo funciona la seguridad
 
@@ -41,6 +42,7 @@ La contraseña es **la misma en PostgreSQL y en MongoDB**. Está en `.env` como 
 |---|---|
 | `config.py` | Lee `.env`, define el usuario de BD de cada rol y `MODO_DEMO` |
 | `sesiones.py` | Sesiones en memoria; la cookie solo lleva un id aleatorio |
+| `resultado.py` | Junta lo que pasó en cada base durante la petición para el panel "Resultado en las bases" |
 | `db_postgres.py` | Un pool de psycopg 3 por rol. `transaccion()` con reintentos en `40001`/`40P01` y traducción de errores (`23P01` → `HabitacionOcupada`, `P0001` → `ErrorNegocio`, `42501` → `PermisoDenegado`, constraints → mensajes en español) |
 | `db_mongo.py` | Un `MongoClient` por rol, abierto en el login (`w=majority`, `readConcern=majority`, `maxPoolSize=5`). `app_user` usa `MONGO_PASS_APP_USER` |
 | `errores.py` | Errores propios de la app |
@@ -52,7 +54,13 @@ La contraseña es **la misma en PostgreSQL y en MongoDB**. Está en `.env` como 
 | `servicios/pagos.py` | `registrar_pago()` y lista de pagos con totales |
 | `servicios/huespedes.py` | Alta y edición en PostgreSQL y perfil en Mongo (preferencias, alergias y notas), con bloqueo optimista por `version`. Si Mongo falla al crear el perfil, va al outbox |
 | `servicios/resenas.py` | Reseñas en Mongo. La regla 6 (solo estancias `finalizada`) se valida en PostgreSQL antes de escribir. La reseña y `stats_habitacion` van en **una transacción** (`with_transaction`) |
-| `rutas/` | Una ruta por grupo de pantallas: `login`, `reservaciones`, `estancias`, `pagos`, `huespedes`, `resenas` |
+| `servicios/tarifas.py` | `actualizar_tarifa()` con bloqueo optimista por `version` y `programar_tarifa()`. Solo el gerente: lo aplica la base |
+| `servicios/bitacora.py` | Además de registrar: búsqueda con filtros (usa los índices `entidad_historial` y `usuario_fecha`) e historial por registro |
+| `servicios/reportes.py` | Ocupación e ingresos en **una transacción `REPEATABLE READ`** (cifras de la misma foto) y calificación por tipo con `$group` en Mongo |
+| `servicios/outbox.py` | Reintenta `pendientes_mongo`: `FOR UPDATE SKIP LOCKED`, escribe como `app_user`, idempotente (un duplicado cuenta como enviado) y queda `fallido` tras 5 intentos |
+| `procesar_outbox.py` | El mismo reintento sin abrir la app, para cron: `python -m app.procesar_outbox` |
+| `demo_concurrencia.py` | Escena 4: dos hilos reservan la misma habitación (ver abajo) |
+| `rutas/` | Una ruta por grupo de pantallas: `login`, `reservaciones`, `estancias`, `pagos`, `huespedes`, `resenas`, `tarifas`, `bitacora`, `reportes`, `pendientes` |
 | `main.py` | Arma la app: middleware de sesión, manejo de errores y registro de rutas |
 | `templates/`, `static/` | HTML (Jinja2) y CSS |
 
@@ -61,3 +69,15 @@ La contraseña es **la misma en PostgreSQL y en MongoDB**. Está en `.env` como 
 1. Primero la transacción en PostgreSQL, con `db_postgres.transaccion(...)`.
 2. Después del commit, `bitacora.registrar(...)` y lo que toque en Mongo.
 3. Si Mongo falla, el evento queda en `pendientes_mongo` y no se pierde.
+
+## Demo de concurrencia (escena 4 del video)
+
+```bash
+python -m app.demo_concurrencia                 # habitación 101, dentro de 60 días, pausa de 4 s
+python -m app.demo_concurrencia --limpiar       # igual, y al final el gerente cancela la reservación
+python -m app.demo_concurrencia --habitacion 102 --entrada 2027-02-10 --noches 3 --pausa 6
+```
+
+Dos recepcionistas (Luis y Elena) llaman a `reservar()` al mismo tiempo para la misma habitación y fechas. El primero bloquea la fila de la habitación (`FOR UPDATE`) y mantiene su transacción abierta `--pausa` segundos. El segundo **espera**; cuando el primero hace COMMIT, recibe `23P01` "ya está reservada". Al final se consulta la base y queda **una sola** reservación.
+
+**Ojo:** guarda una reservación real en la base compartida. Para repetir el ensayo usa `--limpiar` (la deja `cancelada`) o cambia `--entrada`. Los eventos que deja en la bitácora no se pueden borrar.

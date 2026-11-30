@@ -14,8 +14,8 @@ from typing import Any
 from psycopg.types.json import Jsonb
 from pymongo.errors import PyMongoError
 
-from app import config, db_mongo, db_postgres
-from app.errores import ErrorApp
+from app import config, db_mongo, db_postgres, resultado
+from app.errores import ErrorApp, PermisoDenegado
 
 log = logging.getLogger(__name__)
 
@@ -55,7 +55,8 @@ def encolar(rol_pg: str, coleccion: str, operacion: str, doc: dict, error: Excep
         db_postgres.transaccion(rol_pg, lambda conn: conn.execute(
             """INSERT INTO pendientes_mongo (coleccion_destino, operacion, payload, ultimo_error)
                VALUES (%s, %s, %s, %s)""",
-            (coleccion, operacion, Jsonb(payload), str(error)[:1000])))
+            (coleccion, operacion, Jsonb(payload), str(error)[:1000])),
+            etiqueta=f"INSERT INTO pendientes_mongo ({coleccion}.{operacion}) → queda para reintentar")
         return True
     except ErrorApp as e:
         log.error("Tampoco se pudo guardar en el outbox: %s", e)
@@ -76,8 +77,12 @@ def registrar(sesion: dict, accion: str, entidad: str, entidad_id: Any = None, *
     # El auditor no tiene permiso de insertar en la bitácora; sus eventos los escribe app_user.
     rol_mongo = rol if rol in ROLES_CON_OUTBOX else config.MONGO_USUARIO_SERVICIO
     try:
-        db_mongo.db(rol_mongo).bitacora.insert_one(doc)
+        res = db_mongo.db(rol_mongo).bitacora.insert_one(doc)
+        resultado.anotar("MongoDB", True, f"bitacora.insertOne → {accion} {entidad}"
+                                          f"{f' #{entidad_id}' if entidad_id is not None else ''}"
+                                          f" (_id {res.inserted_id})")
     except (PyMongoError, ErrorApp) as e:
+        resultado.anotar("MongoDB", False, f"bitacora.insertOne falló: {str(e)[:120]}")
         log.warning("No se pudo escribir en la bitácora de Mongo: %s", e)
         if not encolar(rol, "bitacora", "insert", doc, e):
             log.error("Evento de bitácora perdido: %s", doc)
@@ -92,3 +97,69 @@ def registrar_sistema(usuario: str, rol: str, accion: str, entidad: str = "sesio
         db_mongo.db(config.MONGO_USUARIO_SERVICIO).bitacora.insert_one(doc)
     except (PyMongoError, ErrorApp) as e:
         log.warning("No se pudo registrar el evento %s en la bitácora: %s", accion, e)
+
+
+# ---------------------------------------------------------------------------
+# Consultas (visor de bitácora). En Mongo solo pueden leerla gerente y auditor:
+# si la recepcionista lo intenta, Atlas lo rechaza y la app muestra el 🔒.
+# ---------------------------------------------------------------------------
+def _id_entidad(valor: str):
+    """El id puede ser un entero de PostgreSQL o un ObjectId/str de Mongo."""
+    valor = valor.strip()
+    if valor.isdigit():
+        return int(valor)
+    try:
+        from bson import ObjectId
+        return ObjectId(valor)
+    except Exception:   # noqa: BLE001
+        return valor
+
+
+def buscar(rol: str, *, entidad: str | None = None, accion: str | None = None,
+           usuario: str | None = None, entidad_id: str | None = None,
+           desde: datetime | None = None, hasta: datetime | None = None,
+           limite: int = 100) -> list[dict]:
+    """Eventos más recientes primero. Los filtros coinciden con los índices
+    entidad_historial {entidad, entidad_id, timestamp} y usuario_fecha {usuario, timestamp}."""
+    filtro: dict = {}
+    if entidad:
+        filtro["entidad"] = entidad
+    if entidad_id:
+        filtro["entidad_id"] = _id_entidad(entidad_id)
+    if accion:
+        filtro["accion"] = accion
+    if usuario:
+        filtro["usuario"] = usuario
+    if desde or hasta:
+        filtro["timestamp"] = {k: v for k, v in (("$gte", desde), ("$lt", hasta)) if v}
+    try:
+        return list(db_mongo.db(rol).bitacora.find(filtro).sort("timestamp", -1).limit(limite))
+    except PyMongoError as e:
+        raise db_mongo.traducir_error(e) from e
+
+
+def historial(rol: str, entidades: list[str], entidad_id) -> tuple[list[dict] | None, str | None]:
+    """Eventos de un registro. Devuelve (eventos, None) o (None, motivo) si el rol no puede leer."""
+    try:
+        docs = list(db_mongo.db(rol).bitacora.find(
+            {"entidad": {"$in": entidades}, "entidad_id": entidad_id}).sort("timestamp", -1).limit(50))
+    except PyMongoError as e:
+        err = db_mongo.traducir_error(e, anotar=False)   # el 🔒 ya sale en la página
+        if isinstance(err, PermisoDenegado):
+            return None, f"Tu rol no puede leer la bitácora: lo rechaza MongoDB ({err.detalle})."
+        return None, str(err)
+    return docs, None
+
+
+def usuarios(rol: str) -> list[str]:
+    try:
+        return sorted(db_mongo.db(rol).bitacora.distinct("usuario"))
+    except PyMongoError as e:
+        raise db_mongo.traducir_error(e) from e
+
+
+def cambios(evento: dict) -> list[tuple[str, Any, Any]]:
+    """Campos que cambiaron entre 'antes' y 'despues' (para mostrarlos en pantalla)."""
+    antes, despues = evento.get("antes") or {}, evento.get("despues") or {}
+    claves = list(dict.fromkeys([*antes.keys(), *despues.keys()]))
+    return [(k, antes.get(k), despues.get(k)) for k in claves if antes.get(k) != despues.get(k)]

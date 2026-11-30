@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block titulo %}Reportes{% endblock %}
+{% block contenido %}
+<h1>Reportes</h1>
+<p class="sub">Ocupación e ingresos se calculan en <b>una transacción REPEATABLE READ</b> de PostgreSQL: todas las cifras salen de la misma foto de los datos, aunque entren pagos mientras se genera. La calificación sale de MongoDB.</p>
+
+<form method="get" class="filtros tarjeta">
+  <label>Desde <input type="date" name="desde" value="{{ desde }}"></label>
+  <label>Hasta <input type="date" name="hasta" value="{{ hasta }}"></label>
+  <button type="submit">Ver</button>
+</form>
+
+<div class="kpis">
+  <div class="tarjeta"><small>Ingresos del periodo</small><b>{{ ingresos.total|dinero }}</b></div>
+  <div class="tarjeta"><small>Reembolsado</small><b>{{ ingresos.reembolsado|dinero }}</b></div>
+  {% set prom = (ocupacion|sum(attribute='pct') / ocupacion|length) if ocupacion else 0 %}
+  <div class="tarjeta"><small>Ocupación promedio</small><b>{{ '%.0f'|format(prom) }}%</b></div>
+</div>
+
+{# ---------- Ocupación por mes ---------- #}
+<section class="tarjeta reporte">
+  <h2>Ocupación por mes <span class="base base-pg">PostgreSQL</span></h2>
+  <p class="sub">Noches ocupadas ÷ noches disponibles (todas las habitaciones × días del mes). Cuenta reservaciones confirmadas, en curso y finalizadas.</p>
+  <div class="grafica" role="img" aria-label="Ocupación por mes, en porcentaje">
+    <div class="eje-y"><span>100%</span><span>50%</span><span>0%</span></div>
+    <div class="columnas">
+      {% for o in ocupacion %}
+        <div class="col {{ 'actual' if o.etiqueta == mes_actual }}" tabindex="0">
+          <div class="barra" style="height: {{ [o.pct, 100]|min }}%"></div>
+          <span class="tip">{{ o.etiqueta }}: {{ '%.1f'|format(o.pct) }}% · {{ o.noches_ocupadas }} de {{ o.noches_disponibles }} noches</span>
+          <span class="etq">{{ o.etiqueta }}</span>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+  <details><summary>Ver tabla</summary>
+    <table><thead><tr><th>Mes</th><th class="num">Noches ocupadas</th><th class="num">Disponibles</th><th class="num">Ocupación</th><th class="num">Reservaciones</th></tr></thead>
+      <tbody>{% for o in ocupacion %}<tr><td>{{ o.etiqueta }}</td><td class="num">{{ o.noches_ocupadas }}</td><td class="num">{{ o.noches_disponibles }}</td><td class="num">{{ '%.1f'|format(o.pct) }}%</td><td class="num">{{ o.reservaciones }}</td></tr>{% endfor %}</tbody>
+    </table>
+  </details>
+</section>
+
+{# ---------- Ingresos ---------- #}
+<section class="tarjeta reporte">
+  <h2>Ingresos por mes <span class="base base-pg">PostgreSQL</span></h2>
+  <p class="sub">Pagos completados por fecha de pago (sin reembolsos).</p>
+  {% if ingresos_mes %}
+  <div class="grafica" role="img" aria-label="Ingresos por mes">
+    <div class="eje-y"><span>{{ (ingresos_mes|map(attribute='monto')|max)|dinero }}</span><span></span><span>$0</span></div>
+    <div class="columnas">
+      {% for m in ingresos_mes %}
+        <div class="col {{ 'actual' if m.etiqueta == mes_actual }}" tabindex="0">
+          <div class="barra" style="height: {{ m.alto }}%"></div>
+          <span class="tip">{{ m.etiqueta }}: {{ m.monto|dinero }} · {{ m.pagos }} pago(s)</span>
+          <span class="etq">{{ m.etiqueta }}</span>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% else %}<p class="sub">Sin pagos en el periodo.</p>{% endif %}
+
+  <div class="rejilla">
+    <div>
+      <h3>Por método de pago</h3>
+      <table><thead><tr><th>Método</th><th class="num">Pagos</th><th class="num">Monto</th></tr></thead>
+        <tbody>{% for m in ingresos.por_metodo %}<tr><td>{{ m.metodo|replace('_', ' ') }}</td><td class="num">{{ m.pagos }}</td><td class="num">{{ m.monto|dinero }}</td></tr>{% else %}<tr><td colspan="3">—</td></tr>{% endfor %}</tbody>
+      </table>
+    </div>
+    <div>
+      <h3>Por tipo de habitación</h3>
+      <table><thead><tr><th>Tipo</th><th class="num">Pagos</th><th class="num">Monto</th></tr></thead>
+        <tbody>{% for m in ingresos.por_tipo %}<tr><td>{{ m.tipo }}</td><td class="num">{{ m.pagos }}</td><td class="num">{{ m.monto|dinero }}</td></tr>{% else %}<tr><td colspan="3">—</td></tr>{% endfor %}</tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+{# ---------- Calificación por tipo ---------- #}
+<section class="tarjeta reporte">
+  <h2>Calificación promedio por tipo de habitación <span class="base base-mongo">MongoDB</span></h2>
+  <p class="sub"><code>$group</code> sobre <code>resenas</code> por <code>tipo_habitacion_id</code>; los nombres de los tipos vienen de PostgreSQL.</p>
+  {% if calif_error %}<p class="aviso aviso-error">{{ calif_error }}</p>{% endif %}
+  <div class="barras-h">
+    {% for c in calif %}
+      <div class="fila" tabindex="0">
+        <span class="nombre">{{ c.tipo }}</span>
+        <span class="pista"><span class="barra" style="width: {{ c.promedio / 5 * 100 }}%"></span></span>
+        <span class="valor"><span class="estrellas">{{ c.promedio|estrellas }}</span> {{ '%.2f'|format(c.promedio) }} <small>({{ c.resenas }})</small></span>
+      </div>
+    {% else %}<p class="sub">Sin reseñas.</p>{% endfor %}
+  </div>
+</section>
+{% endblock %}

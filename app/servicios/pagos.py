@@ -21,7 +21,8 @@ def registrar(sesion: dict, reservacion_id: int, monto: Decimal, metodo: str,
     antes = reservas.obtener(sesion["rol"], reservacion_id)
     pago_id = db_postgres.transaccion(sesion["rol"], lambda conn: conn.execute(
         "SELECT registrar_pago(%s::int, %s::numeric, %s::text, %s::varchar) AS id",
-        (reservacion_id, monto, metodo, referencia)).fetchone()["id"])
+        (reservacion_id, monto, metodo, referencia)).fetchone()["id"],
+        etiqueta=f"registrar_pago() → pago #{{r}} de ${monto:,.2f} a la reservación #{reservacion_id}")
     despues = reservas.obtener(sesion["rol"], reservacion_id)
     bitacora.registrar(
         sesion, "pago", "pago", pago_id,

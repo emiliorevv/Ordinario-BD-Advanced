@@ -33,6 +33,17 @@
 {% endif %}
 <main>
   {% if aviso %}<p class="aviso aviso-{{ aviso.tipo }}">{{ aviso.texto }}</p>{% endif %}
+  {% if resultado_bases %}
+  <aside class="resultado-bases" aria-label="Resultado en las bases">
+    <b>Resultado en las bases</b>
+    <ul>
+      {% for o in resultado_bases %}
+        <li class="{{ 'ok' if o.ok else 'mal' }}"><span class="base base-{{ 'pg' if o.base == 'PostgreSQL' else 'mongo' }}">{{ o.base }}</span>
+          <span class="icono" aria-label="{{ 'correcto' if o.ok else 'error' }}">{{ '✔' if o.ok else '✖' }}</span> <code>{{ o.texto }}</code></li>
+      {% endfor %}
+    </ul>
+  </aside>
+  {% endif %}
   {% block contenido %}{% endblock %}
 </main>
 </body>

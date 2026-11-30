@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block titulo %}Pendientes{% endblock %}
+{% block contenido %}
+<div class="encabezado">
+  <h1>Pendientes de MongoDB <span class="base base-pg">PostgreSQL · pendientes_mongo</span></h1>
+  <form method="post" action="/pendientes/reintentar"><button class="primario">Reintentar todos</button></form>
+</div>
+<p class="sub">Cuando una escritura en MongoDB falla <b>después</b> del COMMIT en PostgreSQL (bitácora, perfil), se guarda aquí para no perderla (patrón <i>outbox</i>). Al reintentar se escribe con el usuario de servicio <code>app_user</code>. Tras {{ max_intentos }} intentos queda <b>fallido</b> y solo se reintenta a mano. También se puede programar: <code>python -m app.procesar_outbox</code>.</p>
+
+<div class="totales">
+  {% for e in ['pendiente', 'fallido', 'enviado'] %}
+    <div class="tarjeta"><span class="estado estado-{{ {'pendiente': 'en_curso', 'fallido': 'fallido', 'enviado': 'finalizada'}[e] }}">{{ e }}</span><b>{{ resumen.get(e, 0) }}</b></div>
+  {% endfor %}
+</div>
+
+<p><a href="/pendientes{{ '' if todos else '?todos=1' }}">{{ 'Ocultar enviados' if todos else 'Mostrar también los enviados' }}</a></p>
+<table class="bitacora">
+  <thead><tr><th>#</th><th>Creado</th><th>Destino</th><th>Contenido</th><th>Estado</th><th class="num">Intentos</th><th>Último error</th><th></th></tr></thead>
+  <tbody>
+  {% for p in filas %}
+    <tr>
+      <td>{{ p.id }}</td>
+      <td>{{ p.creado_en|fecha_hora }}{% if p.procesado_en %}<br><small>enviado {{ p.procesado_en|fecha_hora }}</small>{% endif %}</td>
+      <td><code>{{ p.coleccion_destino }}.{{ p.operacion }}</code></td>
+      <td><small>
+        {% if p.coleccion_destino == 'bitacora' %}{{ p.payload.accion }} {{ p.payload.entidad }} #{{ p.payload.entidad_id }} · {{ p.payload.usuario }}
+        {% elif p.coleccion_destino == 'perfiles_huesped' %}perfil del huésped <a href="/huespedes/{{ p.payload.huesped_id }}">#{{ p.payload.huesped_id }}</a>
+        {% else %}{{ p.payload|tojson|truncate(80) }}{% endif %}</small></td>
+      <td><span class="estado estado-{{ {'pendiente': 'en_curso', 'fallido': 'fallido', 'enviado': 'finalizada'}[p.estado] }}">{{ p.estado }}</span></td>
+      <td class="num">{{ p.intentos }}</td>
+      <td><small>{{ (p.ultimo_error or '—')|truncate(140) }}</small></td>
+      <td>{% if p.estado != 'enviado' %}<form method="post" action="/pendientes/{{ p.id }}/reintentar"><button class="secundario">Reintentar</button></form>{% endif %}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="8">No hay pendientes: todo lo de PostgreSQL ya está en MongoDB. ✔</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

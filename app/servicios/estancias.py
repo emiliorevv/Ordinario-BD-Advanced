@@ -28,7 +28,8 @@ def hospedados(rol: str) -> list[dict]:
 def _cambiar(sesion: dict, reservacion_id: int, funcion: str, accion: str) -> None:
     antes = reservas.obtener(sesion["rol"], reservacion_id)
     db_postgres.transaccion(sesion["rol"], lambda conn: conn.execute(
-        f"SELECT {funcion}(%s::int, %s::int)", (reservacion_id, sesion["empleado_id"])))
+        f"SELECT {funcion}(%s::int, %s::int)", (reservacion_id, sesion["empleado_id"])),
+        etiqueta=f"{funcion}() → reservación #{reservacion_id}")
     despues = reservas.obtener(sesion["rol"], reservacion_id)
     bitacora.registrar(sesion, accion, "reservacion", reservacion_id,
                        antes=reservas.resumen(antes), despues=reservas.resumen(despues))
