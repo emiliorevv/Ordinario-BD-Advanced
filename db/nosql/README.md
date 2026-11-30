@@ -61,6 +61,26 @@ Las contraseñas se generan al azar la primera vez y se guardan **solo** en `.en
 - Todos los roles tienen `listCollections` para poder navegar en Compass.
 - En Atlas, una acción no permitida responde `AtlasError` (código 8000): `user is not allowed to do action [insert] on [hotel.bitacora]`. En MongoDB autogestionado sería `Unauthorized` (código 13).
 
+## Datos de prueba: ids compartidos con PostgreSQL
+
+Los documentos de `04_datos_prueba.js` apuntan a ids de PostgreSQL (`huesped_id`, `habitacion_id`, `reservacion_id`, `tipo_habitacion_id`). Para que esas referencias existan, **`db/sql/06_datos_prueba.sql` (Persona 1) debe insertar los datos con esta distribución**. Las tablas usan `GENERATED ALWAYS AS IDENTITY`, así que el id es el orden de inserción (1, 2, 3…).
+
+| Tabla | Ids | Regla |
+|---|---|---|
+| `tipo_habitacion` | 1..4 | 1 Sencilla, 2 Doble, 3 Suite junior, 4 Suite |
+| `habitacion` | 1..20 | `tipo_id = 1 + ((id - 1) % 4)` → la 1 es Sencilla, la 2 Doble, la 3 Suite junior, la 4 Suite, la 5 Sencilla… |
+| `huesped` | 1..50 | Todos tienen perfil en `perfiles_huesped` |
+| `empleado` | 1..3 | 1 gerente (`usuario_bd = 'hotel_gerente'`), 2 recepcionista (`'hotel_recepcionista'`), 3 auditor (`'hotel_auditor'`). Coinciden con los usuarios de Mongo y con `bitacora.usuario` |
+| `reservacion` | 1..100 | `huesped_id = 1 + ((id - 1) % 50)`, `habitacion_id = 1 + ((id - 1) % 20)` |
+| `reservacion.estado` | — | 1–60 `finalizada`, 61–70 `cancelada`, 71–80 `en_curso`, 81–100 `confirmada` |
+
+Lo que depende de esto en Mongo:
+- **Reseñas:** solo de reservaciones `finalizada` (1–60), y no todas reseñan (las que son múltiplo de 3 no). En total son 40.
+- **Bitácora:** cada reservación tiene su historia (crear, pago, check-in, check-out o cancelación) según su estado.
+- **Fechas:** el check-in aproximado de la reservación `r` es `2026-01-05 + (r - 1) × 3 días`. Cada habitación se repite cada 20 reservaciones (60 días), así que las estancias cortas no se traslapan y respetan la restricción `no_traslape`.
+
+Si la Persona 1 prefiere otra distribución, solo hay que cambiar las 4 funciones al inicio de `04_datos_prueba.js` (`tipoDeHabitacion`, `huespedDeReservacion`, `habitacionDeReservacion`, `estadoDeReservacion`) y volver a correrlo.
+
 ## Lo que Atlas maneja por nosotros (y cómo lo documentamos)
 
 | Requisito de la rúbrica | Cómo se cumple en Atlas |
