@@ -52,7 +52,11 @@ La contraseña es **la misma en PostgreSQL y en MongoDB**. Está en `.env` como 
 | `servicios/pagos.py` | `registrar_pago()` y lista de pagos con totales |
 | `servicios/huespedes.py` | Alta y edición en PostgreSQL y perfil en Mongo (preferencias, alergias y notas), con bloqueo optimista por `version`. Si Mongo falla al crear el perfil, va al outbox |
 | `servicios/resenas.py` | Reseñas en Mongo. La regla 6 (solo estancias `finalizada`) se valida en PostgreSQL antes de escribir. La reseña y `stats_habitacion` van en **una transacción** (`with_transaction`) |
-| `rutas/` | Una ruta por grupo de pantallas: `login`, `reservaciones`, `estancias`, `pagos`, `huespedes`, `resenas` |
+| `servicios/tarifas.py` | `actualizar_tarifa()` con bloqueo optimista por `version` y `programar_tarifa()`. Solo el gerente: lo aplica la base |
+| `servicios/bitacora.py` | Además de registrar: búsqueda con filtros (usa los índices `entidad_historial` y `usuario_fecha`) e historial por registro |
+| `servicios/reportes.py` | Ocupación e ingresos en **una transacción `REPEATABLE READ`** (cifras de la misma foto) y calificación por tipo con `$group` en Mongo |
+| `demo_concurrencia.py` | Escena 4: dos hilos reservan la misma habitación (ver abajo) |
+| `rutas/` | Una ruta por grupo de pantallas: `login`, `reservaciones`, `estancias`, `pagos`, `huespedes`, `resenas`, `tarifas`, `bitacora`, `reportes` |
 | `main.py` | Arma la app: middleware de sesión, manejo de errores y registro de rutas |
 | `templates/`, `static/` | HTML (Jinja2) y CSS |
 
@@ -61,3 +65,15 @@ La contraseña es **la misma en PostgreSQL y en MongoDB**. Está en `.env` como 
 1. Primero la transacción en PostgreSQL, con `db_postgres.transaccion(...)`.
 2. Después del commit, `bitacora.registrar(...)` y lo que toque en Mongo.
 3. Si Mongo falla, el evento queda en `pendientes_mongo` y no se pierde.
+
+## Demo de concurrencia (escena 4 del video)
+
+```bash
+python -m app.demo_concurrencia                 # habitación 101, dentro de 60 días, pausa de 4 s
+python -m app.demo_concurrencia --limpiar       # igual, y al final el gerente cancela la reservación
+python -m app.demo_concurrencia --habitacion 102 --entrada 2027-02-10 --noches 3 --pausa 6
+```
+
+Dos recepcionistas (Luis y Elena) llaman a `reservar()` al mismo tiempo para la misma habitación y fechas. El primero bloquea la fila de la habitación (`FOR UPDATE`) y mantiene su transacción abierta `--pausa` segundos. El segundo **espera**; cuando el primero hace COMMIT, recibe `23P01` "ya está reservada". Al final se consulta la base y queda **una sola** reservación.
+
+**Ojo:** guarda una reservación real en la base compartida. Para repetir el ensayo usa `--limpiar` (la deja `cancelada`) o cambia `--entrada`. Los eventos que deja en la bitácora no se pueden borrar.

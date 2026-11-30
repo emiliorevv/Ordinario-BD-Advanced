@@ -115,6 +115,9 @@ MENSAJES_CONSTRAINT = {
     "ck_reservacion_estancia_maxima": "La estancia no puede pasar de 365 noches.",
     "ck_reservacion_num_huespedes": "El número de huéspedes debe estar entre 1 y 10.",
     "no_traslape": "La habitación ya está reservada en esas fechas.",
+    "uq_tarifa_tipo_vigencia": "Ya hay una tarifa para ese tipo de habitación con esa fecha de inicio.",
+    "ck_tarifa_precio_positivo": "El precio debe ser mayor que cero.",
+    "fk_tarifa_tipo": "Ese tipo de habitación no existe.",
 }
 
 

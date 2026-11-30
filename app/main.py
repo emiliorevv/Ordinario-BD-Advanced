@@ -11,7 +11,8 @@ from fastapi.staticfiles import StaticFiles
 
 from app import db_mongo, db_postgres, sesiones
 from app.errores import ErrorApp, PermisoDenegado
-from app.rutas import estancias, huespedes, login, pagos, resenas, reservaciones
+from app.rutas import (bitacora, estancias, huespedes, login, pagos, reportes, resenas,
+                       reservaciones, tarifas)
 from app.servicios import auth
 from app.web import AQUI, MENU, NoAutenticado, avisar, render, sesion_actual
 
@@ -70,6 +71,9 @@ app.include_router(estancias.router)
 app.include_router(pagos.router)
 app.include_router(huespedes.router)
 app.include_router(resenas.router)
+app.include_router(tarifas.router)
+app.include_router(bitacora.router)
+app.include_router(reportes.router)
 
 
 @app.get("/{pantalla}")   # al final: solo atrapa lo que no implementó ningún router

@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block titulo %}Tarifas{% endblock %}
+{% block contenido %}
+<h1>Tarifas <span class="base base-pg">PostgreSQL</span></h1>
+<p class="sub">Solo el gerente puede cambiarlas (regla 5): si otro rol lo intenta, lo rechaza la base. Cada tarifa tiene una <b>versión</b>: si dos gerentes la editan a la vez, el segundo recibe un conflicto. Las reservaciones ya hechas conservan su precio (regla 4).</p>
+
+<table>
+  <thead><tr><th>Tipo</th><th>Desde</th><th>Situación</th><th class="num">Precio/noche</th><th>Versión</th><th>Cambiar precio</th></tr></thead>
+  <tbody>
+  {% for t in tarifas %}
+    <tr class="{{ 'vigente' if t.situacion == 'vigente' }}">
+      <td>{{ t.tipo }}</td><td>{{ t.vigente_desde }}</td>
+      <td><span class="estado estado-{{ 'confirmada' if t.situacion == 'vigente' else ('en_curso' if t.situacion == 'programada' else '') }}">{{ t.situacion }}</span></td>
+      <td class="num">{{ t.precio_noche|dinero }}</td>
+      <td>v{{ t.version }}</td>
+      <td>
+        {% if t.situacion != 'histórica' %}
+        <form method="post" action="/tarifas/{{ t.id }}" class="en-linea">
+          {# Bloqueo optimista: se manda la versión que se leyó. #}
+          <input type="hidden" name="version" value="{{ t.version }}">
+          <input type="number" name="precio" step="0.01" min="0.01" value="{{ t.precio_noche }}" class="precio" required>
+          <button class="secundario">Guardar</button>
+        </form>
+        {% endif %}
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+<h2>Programar una tarifa futura</h2>
+<form method="post" action="/tarifas" class="filtros tarjeta">
+  <label>Tipo de habitación
+    <select name="tipo_id">{% for t in tipos %}<option value="{{ t.id }}">{{ t.nombre }}</option>{% endfor %}</select>
+  </label>
+  <label>Precio por noche <input type="number" name="precio" step="0.01" min="0.01" required></label>
+  <label>Vigente desde <input type="date" name="desde" min="{{ hoy }}" required></label>
+  <button type="submit">Programar</button>
+</form>
+{% endblock %}

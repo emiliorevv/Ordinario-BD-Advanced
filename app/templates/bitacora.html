@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block titulo %}Bitácora{% endblock %}
+{% block contenido %}
+<h1>Bitácora <span class="base base-mongo">MongoDB</span></h1>
+<p class="sub">Cada escritura de la app deja un evento (regla 7). La bitácora es <b>inmutable</b>: ningún rol puede editarla ni borrarla. Solo la leen el gerente y el auditor.</p>
+
+<form method="get" class="filtros tarjeta">
+  <label>Entidad
+    <select name="entidad"><option value="">Todas</option>
+      {% for x in entidades %}<option {{ 'selected' if x == f.entidad }}>{{ x }}</option>{% endfor %}</select></label>
+  <label>Id <input name="entidad_id" value="{{ f.entidad_id }}" placeholder="p. ej. 97"></label>
+  <label>Acción
+    <select name="accion"><option value="">Todas</option>
+      {% for x in acciones %}<option {{ 'selected' if x == f.accion }}>{{ x }}</option>{% endfor %}</select></label>
+  <label>Usuario
+    <select name="usuario"><option value="">Todos</option>
+      {% for x in usuarios %}<option {{ 'selected' if x == f.usuario }}>{{ x }}</option>{% endfor %}</select></label>
+  <label>Desde <input type="date" name="desde" value="{{ f.desde }}"></label>
+  <label>Hasta <input type="date" name="hasta" value="{{ f.hasta }}"></label>
+  <button type="submit">Filtrar</button>
+</form>
+
+<p class="sub">{{ eventos|length }} evento(s){% if eventos|length >= 200 %} (se muestran los 200 más recientes){% endif %}</p>
+<table class="bitacora">
+  <thead><tr><th>Fecha</th><th>Usuario</th><th>Acción</th><th>Entidad</th><th>Origen</th><th>Detalle / cambios</th></tr></thead>
+  <tbody>
+  {% for e in eventos %}
+    <tr>
+      <td>{{ e.timestamp|fecha_hora }}</td>
+      <td>{{ e.usuario }}<br><small>{{ e.rol }}</small></td>
+      <td><span class="estado accion-{{ e.accion }}">{{ e.accion }}</span></td>
+      <td>{{ e.entidad }} {% if e.enlace %}<a href="{{ e.enlace }}">#{{ e.entidad_id }}</a>{% elif e.entidad_id is not none %}<small>#{{ e.entidad_id }}</small>{% endif %}</td>
+      <td><span class="base base-{{ 'pg' if e.origen == 'postgres' else 'mongo' }}">{{ e.origen }}</span></td>
+      <td>
+        {% if e.detalle %}<small>{{ e.detalle }}</small>{% endif %}
+        {% if e.cambios %}
+          <details><summary>{{ e.cambios|length }} campo(s)</summary>
+            <table class="cambios">
+              {% for campo, antes, despues in e.cambios %}
+                <tr><td>{{ campo }}</td><td class="antes">{{ antes if antes is not none else '—' }}</td><td>→</td><td class="despues">{{ despues if despues is not none else '—' }}</td></tr>
+              {% endfor %}
+            </table>
+          </details>
+        {% endif %}
+      </td>
+    </tr>
+  {% else %}
+    <tr><td colspan="6">No hay eventos con esos filtros.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}
