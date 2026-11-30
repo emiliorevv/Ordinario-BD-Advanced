@@ -1,6 +1,6 @@
 # Planeación — Aplicación web (frontend + backend)
 
-Complementa a [planeacion_proyecto_BDA.md](planeacion_proyecto_BDA.md) (sección "Persona 3"). La app cuenta para la rúbrica ("Aplicación Python", dentro de los 50 pts de código), y en el video se usa en las escenas 1, 2, 3, 5, 6 y 7.
+Complementa a [planeacion_proyecto_BDA.md](planeacion_proyecto_BDA.md) (sección "Persona 3"). **La Persona 3 ya está programando la app en FastAPI** y se encarga del login. Este documento es la referencia para que su app y las dos bases encajen. La app cuenta para la rúbrica ("Aplicación Python", dentro de los 50 pts de código), y en el video se usa en las escenas 1, 2, 3, 5, 6 y 7.
 
 **Objetivo:** una app web sencilla pero completa que permita **enseñar en el video** que:
 1. Las dos bases trabajan juntas: cada operación escribe en PostgreSQL y deja rastro en MongoDB.
@@ -9,7 +9,7 @@ Complementa a [planeacion_proyecto_BDA.md](planeacion_proyecto_BDA.md) (sección
 
 ---
 
-## 1. Tecnología (decisión a confirmar)
+## 1. Tecnología ✅ decidido: FastAPI
 
 | Opción | Pros | Contras |
 |---|---|---|
@@ -17,7 +17,7 @@ Complementa a [planeacion_proyecto_BDA.md](planeacion_proyecto_BDA.md) (sección
 | Streamlit | Lo más rápido de programar | Manejar sesión y login por rol es incómodo, se ve menos "app", poco control del diseño |
 | React + FastAPI (API) | Interfaz más moderna | Dos proyectos, JavaScript y build. Es mucho trabajo para el tiempo que tenemos |
 
-**Recomendación:** FastAPI + Jinja2 + HTMX. Es la opción "FastAPI (web)" que ya estaba en la planeación original.
+**Decisión del equipo:** FastAPI. Jinja2 + HTMX + Pico.css es lo sugerido para las vistas; la Persona 3 decide los detalles.
 
 | Pieza | Paquete |
 |---|---|
@@ -38,9 +38,9 @@ Al revisar `db/sql/` (ya en `main`) encontramos tres cosas que hay que resolver 
 
 | # | Problema | Propuesta | Responsable |
 |---|---|---|---|
-| P1 | **Los datos de prueba no coinciden.** `06_datos_prueba.sql` tiene 6 tipos de habitación, 5 empleados, fechas que dependen de `CURRENT_DATE` y ninguna reservación cancelada. `04_datos_prueba.js` supone otra distribución, así que las reseñas y la bitácora apuntan a combinaciones que no existen en PG. | Reescribir los datos de prueba de Mongo como **script Python** que **lea PostgreSQL** (reservaciones `finalizada`, huéspedes, tipos) y genere las reseñas, perfiles y bitácora a partir de esos datos. Así coinciden siempre, aunque cambie el SQL. | P2 |
+| P1 ✅ aprobado | **Los datos de prueba no coinciden.** `06_datos_prueba.sql` tiene 6 tipos de habitación, 5 empleados, fechas que dependen de `CURRENT_DATE` y ninguna reservación cancelada. `04_datos_prueba.js` supone otra distribución, así que las reseñas y la bitácora apuntan a combinaciones que no existen en PG. | Reescribir los datos de prueba de Mongo como **script Python** que **lea PostgreSQL** (reservaciones `finalizada`, huéspedes, tipos) y genere las reseñas, perfiles y bitácora a partir de esos datos. Así coinciden siempre, aunque cambie el SQL. | P2 |
 | P2 | **Los usuarios se llaman distinto en cada base.** PG: `app_recepcion`, `app_gerencia`, `app_auditoria`. Mongo: `hotel_recepcionista`, `hotel_gerente`, `hotel_auditor`. | Renombrar los usuarios de Mongo a los de PG y usar **la misma contraseña en ambas bases**. Así el login pide una sola credencial y se conecta a las dos. | P2 (Mongo) + P1 (contraseñas de PG) |
-| P3 | **PostgreSQL no está en la nube.** La escena 7 necesita las dos bases remotas. | Elegir un hosting de PG 16 que permita `btree_gist`, `CREATE ROLE ... LOGIN` y conexiones remotas: Supabase o Neon (gratis), o una VM. | P1 |
+| P3 ✅ resuelto | **PostgreSQL en la nube.** La escena 7 necesita las dos bases remotas. | Ya está en **Supabase**. Falta documentar en `.env.example` las variables de conexión (host, puerto, base, usuarios por rol). | P1 |
 
 ---
 
@@ -61,8 +61,21 @@ FastAPI  ──  rutas/  →  servicios/  →  db_postgres.py ── pool por ro
 4. La sesión vive **en memoria del servidor**: un diccionario `id_sesion → {rol, empleado, pool PG, cliente Mongo}`. El navegador solo recibe una cookie con el id aleatorio (`HttpOnly`, `SameSite=Lax`).
 5. Cada sesión escribe `login` en la bitácora. Si el login falla, `app_user` (servicio) escribe `login_fallido`.
 
-### Modo demostración
-Normalmente la interfaz oculta los botones que el rol no puede usar. Con `MODO_DEMO=1` en `.env` se muestran todos, así en el video el auditor puede presionar "Cancelar reservación" y se ve que **la rechaza la base**, no la app (escena 3).
+### Perfil demo (en el login) y modo demostración
+Sirve para enseñar la app sin escribir contraseñas y para que **se vean los resultados en las dos bases**. Solo se activa con `MODO_DEMO=1` en `.env`; en uso normal no aparece.
+
+1. **Botones de acceso rápido en el login:** "Entrar como Recepcionista (demo)", "Gerente (demo)" y "Auditor (demo)".
+   - El servidor toma las credenciales del rol de `.env` (`PG_PASS_*` / `MONGO_PASS_*`). **Nunca llegan al navegador.**
+   - Igual se conecta a las dos bases **con el usuario de ese rol**, así que los permisos los sigue aplicando la base. El perfil demo no es un superusuario.
+   - Para recepcionista usa el primer empleado activo con ese `usuario_bd`.
+2. **Franja visible "MODO DEMO — rol: …"** en todas las pantallas, con un botón para cambiar de rol sin cerrar el navegador.
+3. **Todos los botones visibles,** aunque el rol no los pueda usar. En el video, el auditor presiona "Cancelar reservación" y se ve que **la rechaza la base**, no la app (escena 3).
+4. **Panel "Resultado en las bases"** después de cada acción, con lo que pasó en cada base. Por ejemplo:
+   - `PostgreSQL ✔ reservar() → reservación 123, pago 456 (COMMIT)`
+   - `MongoDB ✔ bitacora.insertOne → _id 6650…`
+   - o `PostgreSQL ✖ 42501 permission denied for function cancelar_reservacion`
+
+   Así se ve en pantalla lo mismo que luego se enseña en pgAdmin y en Compass.
 
 ### Orden de escritura entre las dos bases (sección 3.4 de la planeación)
 1. Operación en PostgreSQL en una transacción, y COMMIT.
@@ -134,8 +147,8 @@ requirements.txt
 |---|---|---|
 | 0a | Datos de prueba de Mongo generados desde PostgreSQL (requisito P1) | SQL en `main` ✅ |
 | 0b | Usuarios con el mismo nombre y contraseña en ambas bases (requisito P2) | contraseñas de P1 |
-| 0c | PostgreSQL en la nube (requisito P3) | P1 |
-| 1 | Esqueleto: FastAPI, `config`, layout base, **login/logout**, sesión, menú por rol, bitácora de login | 0b |
+| 0c | ✅ PostgreSQL en Supabase; falta documentar sus variables en `.env.example` | P1 |
+| 1 | Esqueleto: FastAPI, `config`, layout base, **login/logout + perfil demo**, sesión, menú por rol, bitácora de login (Persona 3) | 0b |
 | 2 | Disponibilidad + **nueva reservación** (reintentos y errores `23P01`/`P0001`) | 1 |
 | 3 | Reservaciones: lista, detalle, check-in/out, registrar pago, cancelar | 2 |
 | 4 | Huéspedes + perfil en Mongo (ambas bases, versión optimista, outbox si falla Mongo) | 1 |
@@ -143,7 +156,7 @@ requirements.txt
 | 6 | Tarifas (gerente, versión optimista) | 1 |
 | 7 | Bitácora + pendientes (outbox) | 1 |
 | 8 | Reportes | 3, 5 |
-| 9 | `demo_concurrencia.py`, `MODO_DEMO`, **manual de usuario con capturas** | todo |
+| 9 | `demo_concurrencia.py`, panel "Resultado en las bases" en todas las pantallas, **manual de usuario con capturas** | todo |
 
 Los PRs 4, 6 y 7 solo dependen del 1, así que se pueden hacer en paralelo.
 
@@ -155,7 +168,7 @@ Los PRs 4, 6 y 7 solo dependen del 1, así que se pueden hacer en paralelo.
 |---|---|
 | 1. Funcionamiento | Login como recepcionista → Disponibilidad → Nueva reservación. Luego mostrar la fila en pgAdmin/DBeaver y el evento en Compass. |
 | 2. Cambios en ambas bases | Editar las preferencias de un huésped (antes y después en Compass). Login como gerente → cancelar una reservación (cambia el estado en SQL y queda en la bitácora). |
-| 3. Seguridad | Login como auditor con `MODO_DEMO=1` → "Cancelar" y "Editar perfil" → aparecen los mensajes 🔒 de PostgreSQL y de MongoDB. |
+| 3. Seguridad | Login → "Auditor (demo)" → "Cancelar" y "Editar perfil" → el panel muestra el rechazo 🔒 de PostgreSQL y de MongoDB. |
 | 4. Concurrencia SQL | `python -m app.demo_concurrencia` (fuera de la interfaz) |
 | 5. Concurrencia Mongo | Dos ventanas abren el mismo perfil → ambas guardan → la segunda ve "Otro usuario modificó este perfil". |
 | 6. Rollback | Nueva reservación con un pago inválido (por ejemplo, mayor al total) → error, y la reservación **no** aparece en la lista. |
@@ -174,8 +187,11 @@ Los PRs 4, 6 y 7 solo dependen del 1, así que se pueden hacer en paralelo.
 | Fechas relativas en `06_datos_prueba.sql` (los estados cambian según el día) | Los datos de Mongo se generan leyendo PG (PR 0a), así que siempre coinciden |
 | Poco tiempo | Lo mínimo para el video son los PRs 1 a 5 y el 9. Tarifas, reportes y pendientes se pueden simplificar. |
 
-## 9. Decisiones a confirmar en la revisión
-1. ¿FastAPI + HTMX, o Streamlit?
-2. ¿Renombramos los usuarios de Mongo a `app_recepcion` / `app_gerencia` / `app_auditoria`, con la misma contraseña que en PG?
-3. ¿Dónde hospedamos PostgreSQL?
-4. ¿La app la programa la Persona 3 sola, o se reparte por PRs entre los tres?
+## 9. Decisiones
+| Tema | Estado |
+|---|---|
+| Tecnología | ✅ FastAPI |
+| Quién programa la app | ✅ Persona 3 (incluye login y perfil demo) |
+| Datos de Mongo generados desde PostgreSQL | ✅ aprobado (Persona 2) |
+| Hosting de PostgreSQL | ✅ Supabase |
+| Mismos nombres y contraseñas de usuario en PG y Mongo | ⏳ pendiente |
