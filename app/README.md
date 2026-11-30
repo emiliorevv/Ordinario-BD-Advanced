@@ -55,8 +55,10 @@ La contraseña es **la misma en PostgreSQL y en MongoDB**. Está en `.env` como 
 | `servicios/tarifas.py` | `actualizar_tarifa()` con bloqueo optimista por `version` y `programar_tarifa()`. Solo el gerente: lo aplica la base |
 | `servicios/bitacora.py` | Además de registrar: búsqueda con filtros (usa los índices `entidad_historial` y `usuario_fecha`) e historial por registro |
 | `servicios/reportes.py` | Ocupación e ingresos en **una transacción `REPEATABLE READ`** (cifras de la misma foto) y calificación por tipo con `$group` en Mongo |
+| `servicios/outbox.py` | Reintenta `pendientes_mongo`: `FOR UPDATE SKIP LOCKED`, escribe como `app_user`, idempotente (un duplicado cuenta como enviado) y queda `fallido` tras 5 intentos |
+| `procesar_outbox.py` | El mismo reintento sin abrir la app, para cron: `python -m app.procesar_outbox` |
 | `demo_concurrencia.py` | Escena 4: dos hilos reservan la misma habitación (ver abajo) |
-| `rutas/` | Una ruta por grupo de pantallas: `login`, `reservaciones`, `estancias`, `pagos`, `huespedes`, `resenas`, `tarifas`, `bitacora`, `reportes` |
+| `rutas/` | Una ruta por grupo de pantallas: `login`, `reservaciones`, `estancias`, `pagos`, `huespedes`, `resenas`, `tarifas`, `bitacora`, `reportes`, `pendientes` |
 | `main.py` | Arma la app: middleware de sesión, manejo de errores y registro de rutas |
 | `templates/`, `static/` | HTML (Jinja2) y CSS |
 

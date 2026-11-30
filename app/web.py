@@ -26,10 +26,11 @@ MENU = [
     ("Tarifas",              "/tarifas",        TODOS),   # todos ven; solo el gerente cambia
     ("Bitácora",             "/bitacora",       {"gerente", "auditor"}),
     ("Reportes",             "/reportes",       {"gerente", "auditor"}),
+    ("Pendientes",           "/pendientes",     {"gerente"}),
 ]
 # Rutas ya implementadas; las demás salen como "próximamente".
 LISTAS = {"/disponibilidad", "/reservaciones", "/estancias", "/pagos", "/huespedes", "/resenas",
-          "/tarifas", "/bitacora", "/reportes"}
+          "/tarifas", "/bitacora", "/reportes", "/pendientes"}
 
 
 class NoAutenticado(Exception):
