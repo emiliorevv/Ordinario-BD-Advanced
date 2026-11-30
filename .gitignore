@@ -13,13 +13,15 @@
 
 # Respaldos
 respaldos/
+backup/out/
 *.dump
+*.archive
+*.archive.gz
+*.gz
 globales_*.sql
 respaldo.log
-*.archive
-*.gz
 
-# Python (Persona 3)
+# Python
 __pycache__/
 *.py[cod]
 .venv/
@@ -27,11 +29,14 @@ venv/
 env/
 .Python
 
-# MongoDB (Persona 2)
+# MongoDB
 dump/
 data/db/
 
-# Entorno de trabajo
+# Node (tests de nosql)
+node_modules/
+
+# SO / editores
 .DS_Store
 *.swp
 *~
