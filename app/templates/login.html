@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block titulo %}Iniciar sesión{% endblock %}
+{% block contenido %}
+<section class="tarjeta login">
+  <h1>Hotel BDA</h1>
+  <p class="sub">Sistema de reservaciones</p>
+  {% if error %}<p class="aviso aviso-error">{{ error }}</p>{% endif %}
+  <form method="post" action="/login">
+    <label>Usuario de base de datos
+      <select name="usuario_bd" required>
+        {% for r in roles.values() %}
+          <option value="{{ r.usuario_bd }}" {{ 'selected' if r.usuario_bd == usuario_bd }}>{{ r.usuario_bd }} · {{ r.etiqueta }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Contraseña
+      <input type="password" name="password" required autofocus>
+    </label>
+    <button type="submit">Entrar</button>
+  </form>
+
+  {% if modo_demo %}
+  <div class="demo-login">
+    <p><b>Modo demo:</b> entra sin escribir contraseña. El servidor la toma de <code>.env</code> y se conecta con el usuario del rol, así que los permisos los sigue aplicando la base.</p>
+    {% for clave, r in roles.items() %}
+      <form method="post" action="/login/demo/{{ clave }}"><button class="secundario">Entrar como {{ clave|capitalize }} (demo)</button></form>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <p class="nota">La contraseña la validan PostgreSQL y MongoDB: cada rol se conecta con su propio usuario de base de datos, así los permisos los aplica la base y no la interfaz.</p>
+</section>
+{% endblock %}

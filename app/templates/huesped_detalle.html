@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% import "_huesped_campos.html" as campos %}
+{% block titulo %}{{ h.nombre }} {{ h.apellido }}{% endblock %}
+{% block contenido %}
+<h1>{{ h.nombre }} {{ h.apellido }} <small class="sub">huésped #{{ h.id }}</small></h1>
+<p class="sub">Registrado {{ h.registrado_en|fecha_hora }}</p>
+
+<div class="rejilla">
+  <section class="tarjeta">
+    <h2>Datos <span class="base base-pg">PostgreSQL</span></h2>
+    <form method="post" action="/huespedes/{{ h.id }}">
+      {{ campos.datos(h) }}
+      <button type="submit" class="ancho-auto">Guardar datos</button>
+    </form>
+  </section>
+
+  <section class="tarjeta" id="perfil">
+    <h2>Perfil <span class="base base-mongo">MongoDB</span>
+      {% if p %}<small>versión {{ p.version }} · {{ p.actualizado|fecha_hora }}</small>{% endif %}</h2>
+    {% if not p %}<p class="aviso aviso-error">Este huésped todavía no tiene perfil en MongoDB. Al guardar se crea.</p>{% endif %}
+    <form method="post" action="/huespedes/{{ h.id }}/perfil">
+      {# Bloqueo optimista: si otro usuario guarda antes, esta versión ya no coincide. #}
+      <input type="hidden" name="version" value="{{ p.version if p else '' }}">
+      {{ campos.perfil(p.preferencias if p else {}, (p.alergias|join(', ')) if p else '', otras, tipos_cama, pisos, almohadas) }}
+      <button type="submit" class="ancho-auto">Guardar perfil</button>
+    </form>
+  </section>
+</div>
+
+<div class="rejilla">
+  <section class="tarjeta" id="notas">
+    <h2>Notas del personal <span class="base base-mongo">MongoDB</span></h2>
+    {% if p and p.notas %}
+      <ul class="notas">
+        {% for n in p.notas|reverse %}
+          <li><p>{{ n.texto }}</p><small>{{ n.autor }} · {{ n.fecha|fecha_hora }}</small></li>
+        {% endfor %}
+      </ul>
+    {% else %}<p class="sub">Sin notas.</p>{% endif %}
+    {% if p %}
+    <form method="post" action="/huespedes/{{ h.id }}/notas">
+      <label>Nueva nota <textarea name="texto" rows="2" maxlength="500" required></textarea></label>
+      <button type="submit" class="ancho-auto">Agregar nota</button>
+    </form>
+    {% endif %}
+  </section>
+
+  <section class="tarjeta">
+    <h2>Reservaciones <span class="base base-pg">PostgreSQL</span></h2>
+    <table>
+      <thead><tr><th>Folio</th><th>Hab.</th><th>Fechas</th><th>Estado</th><th class="num">Total</th></tr></thead>
+      <tbody>
+      {% for r in reservaciones %}
+        <tr><td><a href="/reservaciones/{{ r.id }}">#{{ r.id }}</a></td><td>{{ r.habitacion }}</td>
+          <td>{{ r.check_in }} → {{ r.check_out }}</td>
+          <td><span class="estado estado-{{ r.estado }}">{{ r.estado }}</span></td>
+          <td class="num">{{ r.total|dinero }}</td></tr>
+      {% else %}<tr><td colspan="5">Sin reservaciones.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </section>
+</div>
+<p><a href="/huespedes">← Huéspedes</a></p>
+{% endblock %}

@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block titulo %}Nueva reservación{% endblock %}
+{% block contenido %}
+<h1>Nueva reservación</h1>
+<p class="sub">La reservación y su pago inicial se guardan en una sola transacción: si el pago falla, la reservación no existe.</p>
+
+{% if error %}<p class="aviso aviso-error">{{ error }}</p>{% endif %}
+
+<div class="rejilla">
+  <section class="tarjeta">
+    <h2>Estancia</h2>
+    <dl>
+      <dt>Habitación</dt><dd><b>{{ cot.numero }}</b> · {{ cot.tipo }} · piso {{ cot.piso }}</dd>
+      <dt>Capacidad</dt><dd>hasta {{ cot.capacidad_max }} huésped(es)</dd>
+      <dt>Entrada</dt><dd>{{ d.check_in }}</dd>
+      <dt>Salida</dt><dd>{{ d.check_out }}</dd>
+      <dt>Noches</dt><dd>{{ cot.noches }}</dd>
+      <dt>Precio/noche</dt><dd>{{ cot.precio_noche|dinero }}</dd>
+      <dt>Total</dt><dd><b>{{ cot.total|dinero }}</b></dd>
+    </dl>
+  </section>
+
+  <section class="tarjeta">
+    <h2>Huésped y pago inicial</h2>
+    <form method="post" action="/reservaciones/nueva">
+      <input type="hidden" name="habitacion_id" value="{{ d.habitacion_id }}">
+      <input type="hidden" name="check_in" value="{{ d.check_in }}">
+      <input type="hidden" name="check_out" value="{{ d.check_out }}">
+      <label>Huésped
+        <select name="huesped_id" required>
+          <option value="">— Selecciona —</option>
+          {% for h in huespedes %}
+            <option value="{{ h.id }}" {{ 'selected' if h.id == d.huesped_id }}>{{ h.nombre }} · {{ h.email }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>Número de huéspedes
+        <input type="number" name="num_huespedes" min="1" max="10" value="{{ d.num_huespedes }}" required>
+      </label>
+      <label>Monto del pago inicial
+        <input type="number" name="monto" step="0.01" min="0.01" max="{{ cot.total }}" value="{{ d.monto }}" required>
+      </label>
+      <label>Método
+        <select name="metodo">
+          {% for m in metodos %}<option value="{{ m }}" {{ 'selected' if m == d.metodo }}>{{ m|replace('_', ' ') }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>Referencia de autorización <small>(obligatoria si no es efectivo)</small>
+        <input type="text" name="referencia" maxlength="80" value="{{ d.referencia or '' }}">
+      </label>
+      <button type="submit">Confirmar reservación</button>
+    </form>
+  </section>
+</div>
+<p><a href="/disponibilidad?check_in={{ d.check_in }}&check_out={{ d.check_out }}">← Volver a disponibilidad</a></p>
+{% endblock %}

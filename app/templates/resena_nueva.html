@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block titulo %}Nueva reseña{% endblock %}
+{% block contenido %}
+<h1>Nueva reseña</h1>
+{% if error %}<p class="aviso aviso-error">{{ error }}</p>{% endif %}
+<div class="rejilla">
+  <section class="tarjeta">
+    <h2>Estancia <span class="base base-pg">PostgreSQL</span></h2>
+    <dl>
+      <dt>Reservación</dt><dd><a href="/reservaciones/{{ r.id }}">#{{ r.id }}</a> <span class="estado estado-{{ r.estado }}">{{ r.estado }}</span></dd>
+      <dt>Huésped</dt><dd>{{ r.huesped }}</dd>
+      <dt>Habitación</dt><dd>{{ r.habitacion }} · {{ r.tipo }}</dd>
+      <dt>Fechas</dt><dd>{{ r.check_in }} → {{ r.check_out }}</dd>
+    </dl>
+    <p class="nota">Huésped, habitación y tipo se toman de PostgreSQL, no del formulario.</p>
+  </section>
+  <section class="tarjeta">
+    <h2>Reseña <span class="base base-mongo">MongoDB</span></h2>
+    <form method="post" action="/resenas/nueva">
+      <input type="hidden" name="reservacion_id" value="{{ r.id }}">
+      <fieldset class="calificacion">
+        <legend>Calificación</legend>
+        {% for n in range(5, 0, -1) %}
+          <label><input type="radio" name="calificacion" value="{{ n }}" {{ 'checked' if d.calificacion|int == n }} required> {{ n|estrellas }}</label>
+        {% endfor %}
+      </fieldset>
+      <label>Comentario <textarea name="comentario" rows="4" maxlength="2000">{{ d.comentario or '' }}</textarea></label>
+      <label>Fotos <small>(URLs, una por línea, máx. 10)</small>
+        <textarea name="fotos" rows="2" placeholder="https://...">{{ d.fotos or '' }}</textarea></label>
+      <button type="submit" class="ancho-auto">Guardar reseña</button>
+    </form>
+  </section>
+</div>
+<p><a href="/resenas">← Reseñas</a></p>
+{% endblock %}
