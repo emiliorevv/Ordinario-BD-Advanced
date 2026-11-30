@@ -24,13 +24,43 @@ Si prefieres no instalar nada, el script puede usar el `psql` que ya viene dentr
 ./db/aplicar.sh --si                 # sin pedir confirmacion
 ```
 
-La conexión se toma de las variables de siempre:
+## Conexión
+
+El script lee el archivo `.env` de la raíz del repositorio si existe, y usa
+`PSQL_STRING_URI`:
+
+```
+PSQL_STRING_URI=postgresql://postgres:CAMBIAR@localhost:5432/hotel_bda?sslmode=prefer
+```
+
+Para empezar, copiar la plantilla y poner las credenciales reales:
+
+```bash
+cp .env.example .env
+```
+
+`.env` está en `.gitignore` y nunca se sube. La plantilla `.env.example` sí se
+versiona, y es la que documenta qué variables hacen falta. Al imprimir a qué
+base se va a conectar, el script **oculta la contraseña**:
+
+```
+destino: PSQL_STRING_URI postgresql://postgres:***@localhost:5432/hotel_bda?sslmode=prefer
+```
+
+Si no hay `PSQL_STRING_URI`, usa las variables de siempre:
 
 ```bash
 export PGHOST=192.168.1.50 PGPORT=5432 PGUSER=postgres PGDATABASE=hotel_bda
 export PGPASSWORD='...'   # o mejor, ponerla en ~/.pgpass con permisos 600
 ./db/aplicar.sh
 ```
+
+Con `--docker` se ignora la URI y se usa el socket local del contenedor, porque
+ahí el destino es, por definición, la base de ese contenedor.
+
+Los scripts de `backup/` no leen el `.env`: usan `PGHOST`, `PGUSER` y
+`PGDATABASE` porque corren en el servidor, donde lo normal es combinarlas con
+`~/.pgpass`.
 
 Salida de una corrida correcta:
 

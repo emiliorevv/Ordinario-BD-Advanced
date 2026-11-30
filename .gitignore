@@ -1,0 +1,39 @@
+# Credenciales: nunca se suben
+.env
+.env.*
+!.env.example
+*.pgpass
+.pgpass
+
+# Certificados y llaves TLS
+*.key
+*.crt
+*.pem
+*.p12
+
+# Respaldos
+respaldos/
+*.dump
+globales_*.sql
+respaldo.log
+*.archive
+*.gz
+
+# Python (Persona 3)
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+.Python
+
+# MongoDB (Persona 2)
+dump/
+data/db/
+
+# Entorno de trabajo
+.DS_Store
+*.swp
+*~
+.idea/
+.vscode/

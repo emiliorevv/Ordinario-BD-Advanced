@@ -2,6 +2,14 @@
 set -euo pipefail
 
 DIR_SQL="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ARCHIVO_ENV="${DIR_SQL}/../.env"
+
+if [ -f "${ARCHIVO_ENV}" ]; then
+    set -a
+    # shellcheck source=/dev/null
+    . "${ARCHIVO_ENV}"
+    set +a
+fi
 
 : "${PGHOST:=localhost}"
 : "${PGPORT:=5432}"
@@ -46,7 +54,7 @@ if [ -n "${CONTENEDOR}" ]; then
         echo "el contenedor '${CONTENEDOR}' no existe" >&2
         exit 1
     fi
-    DESTINO="contenedor ${CONTENEDOR}, base ${PGDATABASE}"
+    DESTINO="contenedor ${CONTENEDOR}, base ${PGDATABASE} (socket local del contenedor)"
     correr() {
         docker exec -i -u postgres "${CONTENEDOR}" \
             psql -d "${PGDATABASE}" -q -v ON_ERROR_STOP=1 "$@" -f -
@@ -63,11 +71,19 @@ O usar el cliente del contenedor:  ./db/aplicar.sh --docker NOMBRE
 FALTA
         exit 1
     fi
-    export PGHOST PGPORT PGUSER PGDATABASE
-    DESTINO="${PGUSER}@${PGHOST}:${PGPORT}, base ${PGDATABASE}"
-    correr() {
-        psql -q -v ON_ERROR_STOP=1 "$@" -f -
-    }
+    if [ -n "${PSQL_STRING_URI:-}" ]; then
+        DESTINO="PSQL_STRING_URI $(printf '%s' "${PSQL_STRING_URI}" \
+                 | sed -E 's#(://[^:/@]+):[^@]*@#\1:***@#')"
+        correr() {
+            psql "${PSQL_STRING_URI}" -q -v ON_ERROR_STOP=1 "$@" -f -
+        }
+    else
+        export PGHOST PGPORT PGUSER PGDATABASE
+        DESTINO="${PGUSER}@${PGHOST}:${PGPORT}, base ${PGDATABASE}"
+        correr() {
+            psql -q -v ON_ERROR_STOP=1 "$@" -f -
+        }
+    fi
 fi
 
 echo "destino: ${DESTINO}"
