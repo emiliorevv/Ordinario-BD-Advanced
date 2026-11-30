@@ -147,8 +147,6 @@ CREATE TABLE empleado (
 
     CONSTRAINT uq_empleado_email
         UNIQUE (email),
-    CONSTRAINT uq_empleado_usuario_bd
-        UNIQUE (usuario_bd),
     CONSTRAINT ck_empleado_email_formato
         CHECK (email ~* '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$'),
     CONSTRAINT ck_empleado_nombre_no_vacio
