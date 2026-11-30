@@ -19,11 +19,12 @@ cp .env.example .env            # y pega tu connection string
 | `evidencia/02_explain.js` | `explain("executionStats")` sin índice y con índice de las 5 consultas frecuentes. La salida está en `evidencia/02_explain.txt`. |
 | `03_usuarios_roles_atlas.sh` | Crea los 4 roles y 4 usuarios con la Atlas CLI (se corre directo, no con `run.sh`). Se puede volver a correr. |
 | `tests/03_roles.test.js` | Se conecta como cada usuario y prueba lo que puede y no puede hacer |
-| `04_datos_prueba.js` | 50 perfiles, 40 reseñas, 20 acumulados y 481 eventos, con los mismos ids que los datos de prueba de PostgreSQL. Se puede volver a correr. |
+| `datos_desde_postgres.py` | Genera perfiles, reseñas, acumulados y bitácora **leyendo PostgreSQL**, así las referencias siempre existen. Se puede volver a correr. |
+| `tests/04_coherencia_pg.py` | Revisa que toda referencia de Mongo exista en PostgreSQL y que se cumpla la regla 6 |
 | `respaldo_mongo.sh` | `mongodump` de la base `hotel` a `backup/out/mongo_hotel_<fecha>.archive.gz` |
 | `restaurar_mongo.sh <archivo>` | `mongorestore --drop` desde un respaldo (pide confirmación) |
 
-Orden para una base nueva: `01` → `02` → `03` → `04`. Las pruebas usan ids desde 999001, así que no chocan con los datos de prueba.
+Orden para una base nueva: `01` → `02` → `03` → `datos_desde_postgres.py` (después de cargar `db/sql/06_datos_prueba.sql`). Las pruebas usan ids desde 999001, así que no chocan con los datos de prueba.
 
 Si `00_verificar_conexion.js` termina con `Transacciones: OK`, la base sirve para el proyecto.
 
@@ -61,25 +62,26 @@ Las contraseñas se generan al azar la primera vez y se guardan **solo** en `.en
 - Todos los roles tienen `listCollections` para poder navegar en Compass.
 - En Atlas, una acción no permitida responde `AtlasError` (código 8000): `user is not allowed to do action [insert] on [hotel.bitacora]`. En MongoDB autogestionado sería `Unauthorized` (código 13).
 
-## Datos de prueba: ids compartidos con PostgreSQL
+## Datos de prueba: se generan desde PostgreSQL
 
-Los documentos de `04_datos_prueba.js` apuntan a ids de PostgreSQL (`huesped_id`, `habitacion_id`, `reservacion_id`, `tipo_habitacion_id`). Para que esas referencias existan, **`db/sql/06_datos_prueba.sql` (Persona 1) debe insertar los datos con esta distribución**. Las tablas usan `GENERATED ALWAYS AS IDENTITY`, así que el id es el orden de inserción (1, 2, 3…).
+Los documentos de Mongo apuntan a ids de PostgreSQL (`huesped_id`, `habitacion_id`, `reservacion_id`, `tipo_habitacion_id`). Para que esas referencias **siempre** existan, `datos_desde_postgres.py` lee PostgreSQL (solo `SELECT`, en una transacción `REPEATABLE READ READ ONLY`) y genera los documentos a partir de esos datos:
 
-| Tabla | Ids | Regla |
-|---|---|---|
-| `tipo_habitacion` | 1..4 | 1 Sencilla, 2 Doble, 3 Suite junior, 4 Suite |
-| `habitacion` | 1..20 | `tipo_id = 1 + ((id - 1) % 4)` → la 1 es Sencilla, la 2 Doble, la 3 Suite junior, la 4 Suite, la 5 Sencilla… |
-| `huesped` | 1..50 | Todos tienen perfil en `perfiles_huesped` |
-| `empleado` | 1..3 | 1 gerente (`usuario_bd = 'hotel_gerente'`), 2 recepcionista (`'hotel_recepcionista'`), 3 auditor (`'hotel_auditor'`). Coinciden con los usuarios de Mongo y con `bitacora.usuario` |
-| `reservacion` | 1..100 | `huesped_id = 1 + ((id - 1) % 50)`, `habitacion_id = 1 + ((id - 1) % 20)` |
-| `reservacion.estado` | — | 1–60 `finalizada`, 61–70 `cancelada`, 71–80 `en_curso`, 81–100 `confirmada` |
+| Colección | Qué genera |
+|---|---|
+| `perfiles_huesped` | Uno por cada huésped de PG, con estructura variable |
+| `resenas` | Solo de reservaciones `finalizada` (regla 6); ~2 de cada 3 reseñan. La calificación depende del tipo de habitación |
+| `stats_habitacion` | Acumulados coherentes con las reseñas |
+| `bitacora` | Alta de cada huésped y perfil; creación, pagos, check-in y check-out de cada reservación, con el `usuario_bd` real del empleado que la atendió |
 
-Lo que depende de esto en Mongo:
-- **Reseñas:** solo de reservaciones `finalizada` (1–60), y no todas reseñan (las que son múltiplo de 3 no). En total son 40.
-- **Bitácora:** cada reservación tiene su historia (crear, pago, check-in, check-out o cancelación) según su estado.
-- **Fechas:** el check-in aproximado de la reservación `r` es `2026-01-05 + (r - 1) × 3 días`. Cada habitación se repite cada 20 reservaciones (60 días), así que las estancias cortas no se traslapan y respetan la restricción `no_traslape`.
+No hay que acordar ids con la Persona 1: si cambia `06_datos_prueba.sql` o se vuelve a correr otro día (usa `CURRENT_DATE`), basta con volver a correr el script.
 
-Si la Persona 1 prefiere otra distribución, solo hay que cambiar las 4 funciones al inicio de `04_datos_prueba.js` (`tipoDeHabitacion`, `huespedDeReservacion`, `habitacionDeReservacion`, `estadoDeReservacion`) y volver a correrlo.
+```bash
+python3.13 -m venv .venv && .venv/bin/pip install -r db/nosql/requirements.txt   # una vez
+.venv/bin/python db/nosql/datos_desde_postgres.py
+.venv/bin/python db/nosql/tests/04_coherencia_pg.py
+```
+
+Necesita en `.env` la variable `PG_LECTURA_URI`: una conexión de **solo lectura** a PostgreSQL, por ejemplo el usuario `app_auditoria` de Supabase.
 
 ## Lo que Atlas maneja por nosotros (y cómo lo documentamos)
 

@@ -79,7 +79,7 @@ Sistema para que un hotel gestione habitaciones, huéspedes, reservaciones y pag
 - [ ] `01_create_collections.js`: colecciones con validación `$jsonSchema`.
 - [ ] `02_indices.js`: índices compuestos (`{habitacion_id:1, fecha:-1}`), TTL opcional en bitácora, evidencia con `.explain("executionStats")`.
 - [ ] `03_usuarios_roles.js`: `createRole` / `createUser` para los tres roles + `app_user`. El auditor tiene solo `find`.
-- [ ] `04_datos_prueba.js`.
+- [x] `datos_desde_postgres.py`: datos de prueba generados leyendo PostgreSQL (reemplaza a `04_datos_prueba.js`).
 
 **Infraestructura**
 - [ ] **Replica set obligatorio** (aunque sea de un nodo) o usar MongoDB Atlas. Sin replica set, **MongoDB no permite transacciones**.
@@ -245,7 +245,7 @@ La Persona 3 puede programar desde el día 1 si se acuerda esto desde el inicio:
 | Códigos de error: `23P01` = ocupada, `40001` = reintentar | P1 | P3 |
 | Esquema JSON de `resenas`, `perfiles_huesped`, `bitacora` | P2 | P3 |
 | Nombres de usuarios de BD por rol y variables de `.env` | P1 + P2 | P3 |
-| Distribución de ids de los datos de prueba (`06_datos_prueba.sql` ↔ `04_datos_prueba.js`), ver [db/nosql/README.md](db/nosql/README.md#datos-de-prueba-ids-compartidos-con-postgresql) | P2 | P1 |
+| Datos de prueba de Mongo generados leyendo PostgreSQL (`datos_desde_postgres.py`), ver [db/nosql/README.md](db/nosql/README.md#datos-de-prueba-se-generan-desde-postgresql). No requiere acordar ids | P2 | P1 |
 
 Recomendación: un `docker-compose.yml` con PostgreSQL y MongoDB (replica set) para que los tres tengan el mismo entorno local.
 
@@ -267,7 +267,7 @@ hotel-bda/
 │   ├── 01_create_collections.js
 │   ├── 02_indices.js
 │   ├── 03_usuarios_roles.js
-│   └── 04_datos_prueba.js
+│   └── datos_desde_postgres.py
 ├── app/                 # Persona 3
 │   ├── main.py
 │   ├── db_postgres.py
