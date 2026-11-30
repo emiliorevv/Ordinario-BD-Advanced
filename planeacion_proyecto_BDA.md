@@ -245,6 +245,7 @@ La Persona 3 puede programar desde el día 1 si se acuerda esto desde el inicio:
 | Códigos de error: `23P01` = ocupada, `40001` = reintentar | P1 | P3 |
 | Esquema JSON de `resenas`, `perfiles_huesped`, `bitacora` | P2 | P3 |
 | Nombres de usuarios de BD por rol y variables de `.env` | P1 + P2 | P3 |
+| Distribución de ids de los datos de prueba (`06_datos_prueba.sql` ↔ `04_datos_prueba.js`), ver [db/nosql/README.md](db/nosql/README.md#datos-de-prueba-ids-compartidos-con-postgresql) | P2 | P1 |
 
 Recomendación: un `docker-compose.yml` con PostgreSQL y MongoDB (replica set) para que los tres tengan el mismo entorno local.
 
