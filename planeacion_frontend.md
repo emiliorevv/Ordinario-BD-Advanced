@@ -39,7 +39,7 @@ Al revisar `db/sql/` (ya en `main`) encontramos tres cosas que hay que resolver 
 | # | Problema | Propuesta | Responsable |
 |---|---|---|---|
 | P1 ✅ aprobado | **Los datos de prueba no coinciden.** `06_datos_prueba.sql` tiene 6 tipos de habitación, 5 empleados, fechas que dependen de `CURRENT_DATE` y ninguna reservación cancelada. `04_datos_prueba.js` supone otra distribución, así que las reseñas y la bitácora apuntan a combinaciones que no existen en PG. | Reescribir los datos de prueba de Mongo como **script Python** que **lea PostgreSQL** (reservaciones `finalizada`, huéspedes, tipos) y genere las reseñas, perfiles y bitácora a partir de esos datos. Así coinciden siempre, aunque cambie el SQL. | P2 |
-| P2 | **Los usuarios se llaman distinto en cada base.** PG: `app_recepcion`, `app_gerencia`, `app_auditoria`. Mongo: `hotel_recepcionista`, `hotel_gerente`, `hotel_auditor`. | Renombrar los usuarios de Mongo a los de PG y usar **la misma contraseña en ambas bases**. Así el login pide una sola credencial y se conecta a las dos. | P2 (Mongo) + P1 (contraseñas de PG) |
+| P2 ✅ hecho | **Los usuarios se llaman distinto en cada base.** PG: `app_recepcion`, `app_gerencia`, `app_auditoria`. Mongo: `hotel_recepcionista`, `hotel_gerente`, `hotel_auditor`. | Renombrar los usuarios de Mongo a los de PG y usar **la misma contraseña en ambas bases**. Así el login pide una sola credencial y se conecta a las dos. | P2 (Mongo) + P1 (contraseñas de PG) |
 | P3 ✅ resuelto | **PostgreSQL en la nube.** La escena 7 necesita las dos bases remotas. | Ya está en **Supabase**. Falta documentar en `.env.example` las variables de conexión (host, puerto, base, usuarios por rol). | P1 |
 
 ---
@@ -146,7 +146,7 @@ requirements.txt
 | PR | Contenido | Depende de |
 |---|---|---|
 | 0a | Datos de prueba de Mongo generados desde PostgreSQL (requisito P1) | SQL en `main` ✅ |
-| 0b | Usuarios con el mismo nombre y contraseña en ambas bases (requisito P2) | contraseñas de P1 |
+| 0b | ✅ Usuarios de Mongo renombrados a `app_*`; falta poner en PG la misma contraseña (`ALTER ROLE`) | contraseñas de P1 |
 | 0c | ✅ PostgreSQL en Supabase; falta documentar sus variables en `.env.example` | P1 |
 | 1 | Esqueleto: FastAPI, `config`, layout base, **login/logout + perfil demo**, sesión, menú por rol, bitácora de login (Persona 3) | 0b |
 | 2 | Disponibilidad + **nueva reservación** (reintentos y errores `23P01`/`P0001`) | 1 |
@@ -194,4 +194,4 @@ Los PRs 4, 6 y 7 solo dependen del 1, así que se pueden hacer en paralelo.
 | Quién programa la app | ✅ Persona 3 (incluye login y perfil demo) |
 | Datos de Mongo generados desde PostgreSQL | ✅ aprobado (Persona 2) |
 | Hosting de PostgreSQL | ✅ Supabase |
-| Mismos nombres y contraseñas de usuario en PG y Mongo | ⏳ pendiente |
+| Mismos nombres y contraseñas de usuario en PG y Mongo | ✅ usuarios de Mongo renombrados; falta igualar contraseñas en PG |
