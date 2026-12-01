@@ -7,7 +7,7 @@
 # El archivo incluye documentos, índices y validadores $jsonSchema de cada
 # colección. No incluye usuarios ni roles: en Atlas no se puede usar
 # --dumpDbUsersAndRoles; esos se recrean con 03_usuarios_roles_atlas.sh.
-# Subirlo a la nube y borrar respaldos viejos lo hace backup/respaldo.py (Persona 3),
+# Subirlo a Google Drive y borrar respaldos viejos lo hace backup/respaldo.py,
 # que llama a este script.
 set -euo pipefail
 
