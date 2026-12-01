@@ -23,11 +23,26 @@ registrar() {
 
 registrar "INICIO respaldo de ${PGDATABASE} en ${PGHOST}:${PGPORT}"
 
-pg_dumpall --globals-only --no-role-passwords \
-            --database="${PGDATABASE}" --file="${ARCHIVO_GLOBALES}"
-registrar "globales (roles y permisos) -> $(basename "${ARCHIVO_GLOBALES}")"
+# En una base gestionada (Supabase) no hay superusuario y pg_dumpall puede
+# fallar. Los roles se recrean con db/sql/05_usuarios_roles.sql, así que eso no
+# invalida el respaldo de datos: se registra y se sigue.
+if pg_dumpall --globals-only --no-role-passwords \
+              --database="${PGDATABASE}" --file="${ARCHIVO_GLOBALES}" 2>>"${BITACORA}"; then
+    registrar "globales (roles y permisos) -> $(basename "${ARCHIVO_GLOBALES}")"
+else
+    rm -f "${ARCHIVO_GLOBALES}"
+    registrar "AVISO no se pudieron respaldar los globales (sin superusuario); los roles salen de 05_usuarios_roles.sql"
+fi
 
-pg_dump --format=custom --compress=9 --verbose \
+# PG_ESQUEMAS (p. ej. "public") limita el respaldo a esos esquemas. En Supabase
+# evita copiar auth, storage, realtime, etc., que son del proveedor y no se
+# pueden restaurar en otro servidor.
+OPC_ESQUEMAS=()
+for esquema in ${PG_ESQUEMAS:-}; do
+    OPC_ESQUEMAS+=(--schema="${esquema}")
+done
+
+pg_dump --format=custom --compress=9 --verbose ${OPC_ESQUEMAS[@]+"${OPC_ESQUEMAS[@]}"} \
         --file="${ARCHIVO_DATOS}" "${PGDATABASE}" 2>>"${BITACORA}"
 
 if ! pg_restore --list "${ARCHIVO_DATOS}" >/dev/null 2>&1; then

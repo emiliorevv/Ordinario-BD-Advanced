@@ -173,7 +173,7 @@ Se programa con cron (diario a las 2:30):
 
 La contraseña no va en el cron: se pone en `~/.pgpass` con permisos `600`, con el formato `host:puerto:base:usuario:clave`.
 
-La subida a la nube (S3 o Google Drive) la hace la Persona 3 desde `backup/respaldo.py`, tomando como entrada la ruta que este script imprime en su última línea.
+La subida a Google Drive, la verificación y la retención remota las hace `backup/respaldo.py`, que llama a este script con `PG_ESQUEMAS=public` (ver `backup/README.md`).
 
 ## 6. Restauración
 
